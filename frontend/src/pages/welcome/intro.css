@@ -1,0 +1,38 @@
+/* Intro scene motion. All of it is switched off for prefers-reduced-motion. */
+
+.intro-fade { animation: intro-fade 1.6s ease-out both; }
+.intro-rise { animation: intro-rise 1.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.intro-spin { animation: intro-spin 90s linear infinite; transform-origin: center; }
+.intro-breathe { animation: intro-breathe 6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.intro-sway { animation: intro-sway 4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.intro-drift { animation: intro-drift linear infinite; }
+.intro-fly { animation: intro-fly linear infinite; }
+.intro-bob { animation: intro-bob 2.6s ease-in-out infinite; }
+.intro-flap { animation: intro-flap 0.7s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.intro-title { animation: intro-reveal 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) 2.2s both; }
+.intro-tag { animation: intro-reveal 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) 3.1s both; }
+.intro-hint { animation: intro-hint 1.2s ease-out 4.1s both; }
+.intro-hint-pulse { animation: intro-pulse 2.4s ease-in-out 5.3s infinite; }
+
+@keyframes intro-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes intro-rise { from { opacity: 0; transform: translateY(110px); } to { opacity: 1; transform: none; } }
+@keyframes intro-spin { to { transform: rotate(360deg); } }
+@keyframes intro-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+@keyframes intro-sway { 0%, 100% { transform: rotate(-3.5deg); } 50% { transform: rotate(3.5deg); } }
+@keyframes intro-drift { from { transform: translateX(-40vw); } to { transform: translateX(110vw); } }
+@keyframes intro-fly { from { transform: translateX(-10vw); } to { transform: translateX(110vw); } }
+@keyframes intro-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+@keyframes intro-flap { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.25); } }
+@keyframes intro-reveal {
+  from { opacity: 0; transform: translateY(16px) scale(0.96); filter: blur(7px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes intro-hint { from { opacity: 0; } to { opacity: 1; } }
+@keyframes intro-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-fade, .intro-rise, .intro-spin, .intro-breathe, .intro-sway, .intro-drift, .intro-fly,
+  .intro-bob, .intro-flap, .intro-title, .intro-tag, .intro-hint, .intro-hint-pulse {
+    animation: none !important;
+  }
+}

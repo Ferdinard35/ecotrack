@@ -1,0 +1,27 @@
+[
+  {
+    "name": "Waste Management",
+    "description": "Overflowing bins and poor refuse disposal",
+    "icon": "bin"
+  },
+  {
+    "name": "Blocked Drainage",
+    "description": "Blocked gutters and drains",
+    "icon": "drain"
+  },
+  {
+    "name": "Illegal Dumping",
+    "description": "Refuse dumped in unauthorised places",
+    "icon": "box"
+  },
+  {
+    "name": "Pollution",
+    "description": "Plastic litter and other pollution",
+    "icon": "bottle"
+  },
+  {
+    "name": "Stagnant Water",
+    "description": "Standing water from poor drainage",
+    "icon": "drop"
+  }
+]
