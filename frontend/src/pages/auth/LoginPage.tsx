@@ -10,6 +10,7 @@ import { getErrorCode, getErrorMessage } from '../../lib/api'
 import { authService } from '../../services'
 import { paths } from '../../routes/paths'
 import { AuthShell } from './AuthShell'
+import { LogoBadge } from '../../components/Logo'
 
 const HIGHLIGHTS: { icon: IconName; label: string }[] = [
   { icon: 'camera', label: 'Report' },
@@ -51,10 +52,8 @@ export default function LoginPage() {
     <AuthShell
       top={
         <>
-          <Link to={paths.welcome} className="inline-flex items-center gap-2.5">
-            <span className="flex size-[38px] items-center justify-center rounded-[11px] bg-gradient-to-br from-leaf-300 to-leaf-400 text-forest-900">
-              <Icon name="leaf" size={22} />
-            </span>
+          <Link to={paths.home} aria-label={`${env.appName} home`} className="inline-flex items-center gap-2.5">
+            <LogoBadge className="size-[38px]" />
             <span className="font-display text-[21px] font-bold tracking-tight text-white">{env.appName}</span>
           </Link>
           <h1 className="mt-10 font-display text-[38px] leading-[1.08] font-extrabold tracking-[-0.03em] text-white lg:text-5xl">

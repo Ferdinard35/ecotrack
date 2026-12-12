@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { Membership, Residence, User } from '../src/models';
+import { Resident, Residence, User } from '../src/models';
 import { ensureSuperuser, moveSuperuserTo } from '../src/services/auth.service';
 import { api, createResidence, joinWithCode, platformAccount, signUp, type TestUser } from './helpers';
 
@@ -75,30 +75,30 @@ describe('managing a residence from the console', () => {
   });
 
   const memberId = async (user: TestUser) => {
-    const res = await api().get(`/api/console/residences/${residenceId}/members`).set(platform.auth);
-    return res.body.members.find((m: { user: { _id: string } }) => m.user._id === user.id)._id as string;
+    const res = await api().get(`/api/console/residences/${residenceId}/residents`).set(platform.auth);
+    return res.body.residents.find((m: { user: { _id: string } }) => m.user._id === user.id)._id as string;
   };
 
-  it('lists members and pending requests', async () => {
-    const res = await api().get(`/api/console/residences/${residenceId}/members`).set(platform.auth);
+  it('lists residents and pending requests', async () => {
+    const res = await api().get(`/api/console/residences/${residenceId}/residents`).set(platform.auth);
     expect(res.status).toBe(200);
-    expect(res.body.members).toHaveLength(2);
+    expect(res.body.residents).toHaveLength(2);
     expect(res.body.requests).toEqual([]);
   });
 
   it("can't demote the owner without picking a new one", async () => {
-    const res = await api().patch(`/api/console/residences/${residenceId}/members/${await memberId(owner)}`).set(platform.auth).send({ role: 'resident' });
+    const res = await api().patch(`/api/console/residences/${residenceId}/residents/${await memberId(owner)}`).set(platform.auth).send({ role: 'resident' });
     expect(res.status).toBe(409);
   });
 
   it('making someone owner hands it over cleanly', async () => {
-    const res = await api().patch(`/api/console/residences/${residenceId}/members/${await memberId(resident)}`).set(platform.auth).send({ role: 'owner' });
+    const res = await api().patch(`/api/console/residences/${residenceId}/residents/${await memberId(resident)}`).set(platform.auth).send({ role: 'owner' });
     expect(res.status).toBe(200);
-    const owners = await Membership.find({ residence: residenceId, role: 'owner', status: 'active' }).lean();
+    const owners = await Resident.find({ residence: residenceId, role: 'owner', status: 'active' }).lean();
     expect(owners).toHaveLength(1);
     expect(owners[0].user.toString()).toBe(resident.id);
     expect((await Residence.findById(residenceId).lean())?.owner?.toString()).toBe(resident.id);
-    expect((await Membership.findOne({ residence: residenceId, user: owner.id }).lean())?.role).toBe('admin');
+    expect((await Resident.findOne({ residence: residenceId, user: owner.id }).lean())?.role).toBe('admin');
   });
 
   it('deleting needs the exact name and removes everything', async () => {
@@ -107,6 +107,6 @@ describe('managing a residence from the console', () => {
     const right = await api().delete(`/api/console/residences/${residenceId}`).set(platform.auth).send({ confirmName: 'console residence' });
     expect(right.status).toBe(204);
     expect(await Residence.exists({ _id: residenceId })).toBeNull();
-    expect(await Membership.countDocuments({ residence: residenceId })).toBe(0);
+    expect(await Resident.countDocuments({ residence: residenceId })).toBe(0);
   });
 });

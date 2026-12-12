@@ -6,8 +6,8 @@ export type SystemRole = (typeof SYSTEM_ROLES)[number];
 export const RESIDENCE_ROLES = ['owner', 'admin', 'resident'] as const;
 export type ResidenceRole = (typeof RESIDENCE_ROLES)[number];
 
-export const MEMBERSHIP_STATUSES = ['active', 'pending', 'removed', 'left'] as const;
-export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
+export const RESIDENT_STATUSES = ['active', 'pending', 'removed', 'left'] as const;
+export type ResidentStatus = (typeof RESIDENT_STATUSES)[number];
 
 export const RESIDENCE_LIMITS = {
   nameMin: 3,
@@ -22,6 +22,10 @@ export const RESIDENCE_LIMITS = {
   nearbyDistance: 10_000,
   inviteCodeLength: 8,
 } as const;
+
+// a category a resident suggests waits for the owner
+export const CATEGORY_STATUSES = ['approved', 'pending'] as const;
+export type CategoryStatus = (typeof CATEGORY_STATUSES)[number];
 
 export const REPORT_STATUSES = ['pending', 'verified', 'in_progress', 'resolved', 'rejected'] as const;
 export type ReportStatus = (typeof REPORT_STATUSES)[number];

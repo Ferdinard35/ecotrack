@@ -42,6 +42,7 @@ export default function ReportDetailsPage() {
   }
 
   const r = report.data
+  const pending = r.category.status === 'pending'
 
   return (
     <>
@@ -82,6 +83,9 @@ export default function ReportDetailsPage() {
 
           <p className="card rounded-[14px] p-3.5 text-sm leading-relaxed whitespace-pre-line shadow-none">{r.description}</p>
 
+          {pending ? (
+            <PendingNotice />
+          ) : (
           <div className="flex gap-2.5">
             <UpvoteWide report={r} onChange={(next) => report.setData({ ...r, ...next })} />
             <Button
@@ -94,8 +98,9 @@ export default function ReportDetailsPage() {
               {plural(comments.data?.length ?? r.commentCount, 'comment')}
             </Button>
           </div>
+          )}
 
-          <OwnerActions report={r} />
+          {!pending && <OwnerActions report={r} />}
 
           <StatusTimeline entries={history.data} error={history.error} onRetry={history.reload} />
 
@@ -126,8 +131,25 @@ export default function ReportDetailsPage() {
         </div>
       </div>
 
-      <CommentForm reportId={r._id} onAdded={(c) => comments.setData((list) => [...(list ?? []), c])} />
+      {!pending && <CommentForm reportId={r._id} onAdded={(c) => comments.setData((list) => [...(list ?? []), c])} />}
     </>
+  )
+}
+
+// the report's category waits for the owner, so nobody can vote or comment yet
+function PendingNotice() {
+  const { isOwner } = useAuth()
+  return (
+    <div className="flex flex-col gap-2.5 rounded-2xl border border-gold/60 bg-gold/15 p-3.5 text-sm leading-relaxed text-forest-800">
+      <p>
+        <strong>Waiting for the owner.</strong> This report uses a new category. Upvotes and comments open once the owner approves it.
+      </p>
+      {isOwner && (
+        <ButtonLink to={`${paths.residenceSettings}?tab=categories`} variant="dark" size="sm" className="self-start">
+          Review new categories
+        </ButtonLink>
+      )}
+    </div>
   )
 }
 
@@ -285,7 +307,7 @@ function CommentForm({ reportId, onAdded }: { reportId: string; onAdded: (c: Com
 
   return (
     // bottom bar on phones
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-sage/35 bg-gradient-to-b from-white to-[#f3f8f4] px-4 pt-3 pb-[max(1.75rem,env(safe-area-inset-bottom))] md:sticky md:bottom-4 md:mx-auto md:max-w-3xl md:border-0 md:bg-none md:px-8 md:pb-0">
+    <div className="sticky bottom-0 z-20 -mb-8 border-t border-sage/35 bg-gradient-to-b from-white/95 to-[#f3f8f4] px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur md:bottom-4 md:mx-auto md:mb-0 md:max-w-3xl md:border-0 md:bg-none md:px-8 md:pb-0 md:backdrop-blur-none">
       <form onSubmit={submit} className="flex gap-2.5 md:rounded-2xl md:border md:border-line md:bg-white md:p-2.5 md:shadow-[var(--shadow-card)]">
         <label htmlFor="comment" className="sr-only">
           Add a comment

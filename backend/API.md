@@ -7,7 +7,7 @@ Base URL: `http://localhost:5000/api` locally, or `https://<render-service>.onre
 - **Auth** column:
   - `No`: public.
   - `Yes`: any logged-in user.
-  - `Member`: logged in and an active member of a residence. Everything is scoped to that residence; a report from another residence is a `404`.
+  - `Resident`: logged in and living in a residence (owner, admin or resident). Everything is scoped to that residence; a report from another residence is a `404`.
   - `Admin`: owner or admin of the current residence.
   - `Owner`: owner of the current residence.
   - `Superuser`: the platform superuser (`SEED_ADMIN_EMAIL`).
@@ -47,7 +47,7 @@ A duplicate residence returns `409` with `details = { code: "DUPLICATE_RESIDENCE
 ```
 `inviteCode` is only sent to the residence's owner and admins.
 
-**ResidenceListItem**: `{ _id, name, slug, description, verified, radiusMeters, location: { lng, lat }, memberCount, distanceMeters?, inside?, reasons? }`
+**ResidenceListItem**: `{ _id, name, slug, description, verified, radiusMeters, location: { lng, lat }, residentCount, distanceMeters?, inside?, reasons? }`
 
 **Report**:
 
@@ -55,7 +55,7 @@ A duplicate residence returns `409` with `details = { code: "DUPLICATE_RESIDENCE
 {
   "_id": "...", "title": "Blocked gutter behind the hostel",
   "description": "...", "location": "Back entrance",
-  "category": { "_id": "...", "name": "Blocked Drainage", "slug": "blocked-drainage", "icon": "drain" },
+  "category": { "_id": "...", "name": "Blocked Drainage", "slug": "blocked-drainage", "icon": "drain", "status": "approved" | "pending" },
   "photo": { "url": "https://res.cloudinary.com/...", "publicId": "Ecotrack/<residence-slug>/abc" } | null,
   "status": "pending" | "verified" | "in_progress" | "resolved" | "rejected",
   "reporter": { "_id": "...", "name": "Ama" },
@@ -78,7 +78,7 @@ A duplicate residence returns `409` with `details = { code: "DUPLICATE_RESIDENCE
 |---|---|---|---|
 | GET | `/health` | No | `200 { status: "ok", db: "connected" }`, or `503` if the DB is down |
 | GET | `/meta` | No | `200 { statuses, lockedStatuses, openStatuses, statusTransitions, sorts, systemRoles, residenceRoles, residence: { nameMin, nameMax, descriptionMax, radiusMin, radiusMax, radiusDefault, duplicateDistance, nearbyDistance, inviteCodeLength }, limits, upload }` |
-| GET | `/stats` | Member | `200 { total, byStatus, byCategory: [{ _id, name, slug, icon, count, open }] }` for the current residence |
+| GET | `/stats` | Resident | `200 { total, byStatus, byCategory: [{ _id, name, slug, icon, count, open }] }` for the current residence |
 
 ## Auth
 
@@ -109,73 +109,83 @@ The JWT only holds the user id and a token version. The system role and residenc
 | POST | `/residences/:id/join` | Yes | `{ lng?, lat? }` | `200 { joined, ...Session }`. Inside the radius: joined now. Otherwise, or with no location: a pending request |
 | DELETE | `/residences/requests/mine` | Yes | – | `200 Session` (cancels your pending request) |
 
-A user has at most one active membership. The superuser manages the platform and never belongs to a residence, so these calls return `403` for that account.
+A user lives in at most one residence at a time. The superuser manages the platform and never belongs to a residence, so these calls return `403` for that account.
 
 ## The current residence
 
 | Method | Path | Auth | Request | Response |
 |---|---|---|---|---|
-| GET | `/residence` | Member | – | `200 { residence, role, memberCount, pendingCount }` |
-| POST | `/residence/leave` | Member | – | `200 Session`; the owner gets `409` (transfer ownership first). Past reports stay |
-| GET | `/residence/stats` | Admin | – | `200 { members, admins, pendingRequests, awaitingReview }` |
+| GET | `/residence` | Resident | – | `200 { residence, role, residentCount, pendingCount, pendingCategoryCount }` (the last only counts for the owner) |
+| POST | `/residence/leave` | Resident | – | `200 Session`. Past reports stay. The owner gets `409` with `details.code` `TRANSFER_FIRST` (others live there, hand it over first) or `ONLY_RESIDENT` (close it instead) |
+| GET | `/residence/stats` | Admin | – | `200 { residents, admins, pendingRequests, awaitingReview, pendingCategories }` |
 | POST | `/residence/invite` | Admin | – | `200 { inviteCode }`; the old link stops working |
-| GET | `/residence/members` | Admin | – | `200 { items: [{ _id, role, joinedAt, user: { _id, name, email } }] }` |
-| DELETE | `/residence/members/:membershipId` | Admin | – | `204`. Nobody can remove the owner; admins can only remove residents |
+| GET | `/residence/residents` | Admin | – | `200 { items: [{ _id, role, joinedAt, user: { _id, name, email } }] }` |
+| DELETE | `/residence/residents/:membershipId` | Admin | – | `204`. Nobody can remove the owner; admins can only remove residents |
 | GET | `/residence/requests` | Admin | – | `200 { items: [{ _id, requestedAt, user }] }` |
 | POST | `/residence/requests/:id/approve` | Admin | – | `200` |
 | POST | `/residence/requests/:id/reject` | Admin | – | `204` |
 | PATCH | `/residence` | Owner | any of `{ name, description, radiusMeters }` | `200` current residence; renames are checked for duplicates |
-| PATCH | `/residence/members/:id/role` | Owner | `{ role: "admin" \| "resident" }` | `200` |
+| PATCH | `/residence/residents/:id/role` | Owner | `{ role: "admin" \| "resident" }` | `200` |
 | POST | `/residence/transfer` | Owner | `{ membershipId }` | `200`; the old owner becomes an admin |
+| POST | `/residence/close` | Owner | `{ confirmName }` (must match the name) | `200 Session`. Only when the owner is the only resident: deletes the residence with its reports, photos, history and own categories, and the owner leaves. `409 TRANSFER_FIRST` if anyone else lives there |
+| GET | `/residence/categories` | Owner | – | `200 { items }` the residence's own categories, approved and suggested, with `createdBy` and `reportCount` |
+| POST | `/residence/categories` | Owner | `{ name, description?, icon? }` | `201 { category }`, approved straight away. `409` if the name is already used (shared or own) |
+| PATCH | `/residence/categories/:id` | Owner | any of `{ name, description, icon, isActive }` | `200 { category }` |
+| DELETE | `/residence/categories/:id` | Owner | – | `204`; `409` if reports use it (hide it instead) |
+| POST | `/residence/categories/:id/approve` | Owner | – | `200`; its reports go live |
+| POST | `/residence/categories/:id/reject` | Owner | `{ moveTo }` (an approved category) | `204`; its reports move to `moveTo`, then the suggestion is deleted |
 
 ## Superuser console
 
 | Method | Path | Auth | Request | Response |
 |---|---|---|---|---|
-| GET | `/console/residences` | Superuser | Query `verified=true\|false`, `q`, `page` | paginated `[{ _id, name, slug, verified, createdAt, owner, memberCount, reportCount }]` |
+| GET | `/console/residences` | Superuser | Query `verified=true\|false`, `q`, `page` | paginated `[{ _id, name, slug, verified, createdAt, owner, residentCount, reportCount }]` |
 | GET | `/console/residences/duplicates` | Superuser | – | `200 { items: [{ a, b, distanceMeters }] }` (centres under 200 m apart) |
-| GET | `/console/residences/:id` | Superuser | – | `200 { residence, owner, admins, memberCount, reportCount, pendingCount, duplicates }` |
+| GET | `/console/residences/:id` | Superuser | – | `200 { residence, owner, admins, residentCount, reportCount, pendingCount, duplicates }` |
 | PATCH | `/console/residences/:id` | Superuser | `{ verified }` | `200 { _id, verified }` |
-| DELETE | `/console/residences/:id` | Superuser | `{ confirmName }` (must match the name) | `204`; deletes memberships, reports, votes, comments, history and Cloudinary photos |
-| GET | `/console/residences/:id/members` | Superuser | – | `200 { members, requests }` |
-| PATCH | `/console/residences/:id/members/:membershipId` | Superuser | `{ role: "owner" \| "admin" \| "resident" }` | `200`; a new owner turns the old one into an admin. `409` when demoting the owner directly (pick a new owner instead) |
-| DELETE | `/console/residences/:id/members/:membershipId` | Superuser | – | `204`; the owner can't be removed |
+| DELETE | `/console/residences/:id` | Superuser | `{ confirmName }` (must match the name) | `204`; deletes its residents, own categories, reports, votes, comments, history and Cloudinary photos |
+| GET | `/console/residences/:id/residents` | Superuser | – | `200 { residents, requests }` |
+| PATCH | `/console/residences/:id/residents/:membershipId` | Superuser | `{ role: "owner" \| "admin" \| "resident" }` | `200`; a new owner turns the old one into an admin. `409` when demoting the owner directly (pick a new owner instead) |
+| DELETE | `/console/residences/:id/residents/:membershipId` | Superuser | – | `204`; the owner can't be removed |
 | POST | `/console/residences/:id/requests/:membershipId/approve` | Superuser | – | `200` |
 | POST | `/console/residences/:id/requests/:membershipId/reject` | Superuser | – | `204` |
 | GET | `/console/categories/usage` | Superuser | – | `200 { total, byCategory: [{ _id, count, open }] }` across all residences |
 | GET | `/console/accounts` | Superuser | Query `q` (name or email), `filter=all\|active\|suspended\|unconfirmed`, `page` | paginated `[{ _id, name, email, emailVerified, suspended, suspendedAt, createdAt, residence: { _id, name, role } \| null, reportCount }]`; the platform account itself is not listed |
+| POST | `/console/accounts/:userId/confirm-email` | Superuser | – | `200`; marks the email confirmed (for when the code never arrives) and drops any open codes. `409` if already confirmed |
 | PATCH | `/console/accounts/:userId` | Superuser | `{ suspended: true \| false }` | `200`; a suspended account is signed out at once and login answers `403` with `details.code = "ACCOUNT_SUSPENDED"` |
-| DELETE | `/console/accounts/:userId` | Superuser | `{ confirmEmail }` (must match the email) | `200 { reportsRemoved }`; deletes their reports (with votes, comments, history, photos), their upvotes and comments elsewhere (counts kept right) and memberships. An owned residence passes to the next member; `409` if they are its only member |
+| DELETE | `/console/accounts/:userId` | Superuser | `{ confirmEmail }` (must match the email) | `200 { reportsRemoved }`; deletes their reports (with votes, comments, history, photos), their upvotes and comments elsewhere (counts kept right) and where they live. An owned residence passes to the next resident; `409` if they are its only resident |
 
-## Categories (shared by all residences)
+## Categories
 
 | Method | Path | Auth | Request body | Response |
 |---|---|---|---|---|
-| GET | `/categories` | No | Query `all=true` (superuser only) includes hidden ones | `200 { items }` |
+| GET | `/categories` | No | Query `all=true` (superuser only) includes hidden ones | `200 { items }`. Signed out or superuser: the shared ones. A resident: the shared ones plus their residence's own approved ones |
 | POST | `/categories` | Superuser | `{ name, description?, icon?, isActive? }` | `201 { category }` |
 | PATCH | `/categories/:id` | Superuser | any of `{ name, description, icon, isActive }` | `200 { category }` |
 | DELETE | `/categories/:id` | Superuser | – | `204`; `409` if reports use it (hide it instead) |
+
+The `/categories` routes manage the shared list. Each residence's own categories live under `/residence/categories` (above).
 
 ## Reports
 
 | Method | Path | Auth | Request | Response |
 |---|---|---|---|---|
-| GET | `/reports` | Member | Query `q`, `category`, `status`, `location`, `mine=true`, `sort` = `upvotes` (default: most upvoted, newest first on ties) \| `recent` \| `oldest`, `page`, `limit` (max 50) | paginated `Report[]` |
-| GET | `/reports/:id` | Member | – | `200 { report }` |
-| POST | `/reports` | Member | **multipart** `title`, `description`, `category`, `location`, `photo?` | `201 { report }`. The photo goes to `Ecotrack/<residence-slug>` |
-| PATCH | `/reports/:id` | Member (reporter) | **multipart**, any field, `removePhoto=true` | `200 { report }`; `409` once resolved. A replaced photo is deleted from Cloudinary |
-| DELETE | `/reports/:id` | Member (reporter) or Admin | – | `204`; deletes votes, comments, history and the photo |
+| GET | `/reports` | Resident | Query `q`, `category`, `status`, `location`, `mine=true`, `sort` = `upvotes` (default: most upvoted, newest first on ties) \| `recent` \| `oldest`, `page`, `limit` (max 50) | paginated `Report[]` |
+| GET | `/reports/:id` | Resident | – | `200 { report }` |
+| POST | `/reports` | Resident | **multipart** `title`, `description`, `category` **or** `newCategoryName` (+ `newCategoryDescription?`), `location`, `photo?` | `201 { report }`. The photo goes to `Ecotrack/<residence-slug>`. A new category is saved as a suggestion: only the reporter and the owner see the report until the owner approves it (an owner's own suggestion is approved at once) |
+| PATCH | `/reports/:id` | Resident (reporter) | **multipart**, any field, `removePhoto=true` | `200 { report }`; `409` once resolved. A replaced photo is deleted from Cloudinary |
+| DELETE | `/reports/:id` | Resident (reporter) or Admin | – | `204`; deletes votes, comments, history and the photo |
 
 ## Upvotes, comments and status
 
 | Method | Path | Auth | Request body | Response |
 |---|---|---|---|---|
-| POST | `/reports/:id/upvote` | Member | – | `201 { upvoteCount, hasUpvoted }`; `409` if already upvoted |
-| DELETE | `/reports/:id/upvote` | Member | – | `200 { upvoteCount, hasUpvoted }` |
-| GET | `/reports/:id/comments` | Member | Query `page`, `limit` | paginated `Comment[]` |
-| POST | `/reports/:id/comments` | Member | `{ body }` | `201 { comment }` |
-| PATCH | `/comments/:commentId` | Member (author) | `{ body }` | `200 { comment }` |
-| DELETE | `/comments/:commentId` | Member (author) or Admin | – | `204` |
-| GET | `/reports/:id/history` | Member | – | `200 { items }` |
+| POST | `/reports/:id/upvote` | Resident | – | `201 { upvoteCount, hasUpvoted }`; `409` if already upvoted, or `409 CATEGORY_PENDING` while its category waits for approval (same for comments and status changes) |
+| DELETE | `/reports/:id/upvote` | Resident | – | `200 { upvoteCount, hasUpvoted }` |
+| GET | `/reports/:id/comments` | Resident | Query `page`, `limit` | paginated `Comment[]` |
+| POST | `/reports/:id/comments` | Resident | `{ body }` | `201 { comment }` |
+| PATCH | `/comments/:commentId` | Resident (author) | `{ body }` | `200 { comment }` |
+| DELETE | `/comments/:commentId` | Resident (author) or Admin | – | `204` |
+| GET | `/reports/:id/history` | Resident | – | `200 { items }` |
 | PATCH | `/reports/:id/status` | Admin | `{ status, note? }` | `200 { report, history }`; `409` if the move isn't allowed |
 | POST | `/reports/:id/notes` | Admin | `{ note }` | `201 { history }` |

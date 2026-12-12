@@ -11,7 +11,7 @@ const userSchema = new Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true, match: EMAIL_PATTERN },
     // bcrypt hash, not selected by default
     password: { type: String, required: true, select: false },
-    // residence roles are on Membership
+    // residence roles are on Resident
     systemRole: { type: String, enum: SYSTEM_ROLES, default: 'user', required: true },
     // false until the code sent to the email is entered
     emailVerified: { type: Boolean, default: false, required: true },

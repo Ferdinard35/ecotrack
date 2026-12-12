@@ -12,8 +12,8 @@ async function seedCategories() {
   for (const c of categories) {
     const slug = slugify(c.name);
     const result = await Category.updateOne(
-      { slug },
-      { $setOnInsert: { name: c.name, slug, description: c.description, icon: c.icon, isActive: true } },
+      { slug, residence: null },
+      { $setOnInsert: { name: c.name, slug, description: c.description, icon: c.icon, isActive: true, status: 'approved', createdBy: null } },
       { upsert: true },
     );
     console.log(`${result.upsertedCount ? 'Created' : 'Exists '}  category: ${c.name}`);

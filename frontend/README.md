@@ -49,7 +49,7 @@ src/
   hooks/       useAuth, useMeta
   routes/      router, route paths, guards (logged in, has a residence, residence admin, superuser)
   layouts/     page shell (header, nav)
-  pages/       one component per page (residence/, review/ and console/ hold the residence, admin and superuser screens)
+  pages/       one component per page (welcome/ is the first-open intro; residence/, review/ and console/ hold the residence, admin and superuser screens)
   types/       TypeScript types for API data
 ```
 

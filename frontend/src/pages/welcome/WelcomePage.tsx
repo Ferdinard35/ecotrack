@@ -1,153 +1,117 @@
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, Navigate } from 'react-router-dom'
+import { LOGO_PATH } from '../../components/logoPath'
 import { env } from '../../config/env'
 import { useAuth } from '../../hooks'
+import { introStorage } from '../../lib/introStorage'
 import { paths } from '../../routes/paths'
-import { Hills } from './Hills'
+import { CONTOURS, Sprigs } from './introArt'
 import './intro.css'
 
-const CLOUDS = [
-  { top: '9%', scale: 0.9, duration: 88, delay: -30 },
-  { top: '24%', scale: 0.6, duration: 120, delay: -58 },
-  { top: '4%', scale: 0.55, duration: 140, delay: -10 },
-  { top: '36%', scale: 0.75, duration: 104, delay: -75 },
-]
-
-const BIRDS = [
-  { top: '20%', scale: 1, duration: 19, delay: -3, color: '#24566F' },
-  { top: '28%', scale: 0.75, duration: 26, delay: -11, color: '#2B6784' },
-  { top: '15%', scale: 0.6, duration: 31, delay: -17, color: '#2B6784' },
-  { top: '33%', scale: 0.9, duration: 22, delay: -8, color: '#24566F' },
-  { top: '24%', scale: 0.5, duration: 34, delay: -23, color: '#3A7A96' },
-]
-
-function Cloud({ scale }: { scale: number }) {
-  const puffs = (
-    <>
-      <circle cx="34" cy="56" r="34" />
-      <circle cx="72" cy="44" r="44" />
-      <circle cx="120" cy="52" r="38" />
-      <circle cx="158" cy="62" r="28" />
-      <circle cx="96" cy="66" r="34" />
-      <rect x="34" y="56" width="124" height="34" rx="17" />
-    </>
-  )
-  return (
-    <svg viewBox="0 0 200 110" width={200 * scale} height={110 * scale} aria-hidden="true">
-      <defs>
-        <linearGradient id="cloud-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#FFFFFF" />
-          <stop offset="1" stopColor="#EAF6FF" />
-        </linearGradient>
-      </defs>
-      <g fill="#BFDDF2" transform="translate(0 7)">{puffs}</g>
-      <g fill="url(#cloud-fill)">{puffs}</g>
-    </svg>
-  )
-}
-
-function Bird({ color }: { color: string }) {
-  return (
-    <svg viewBox="-16 -14 32 20" width="32" height="20" aria-hidden="true" className="overflow-visible">
-      <g className="intro-flap">
-        <path d="M-13 -2 Q-7 -11 0 0 Q7 -11 13 -2" fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      </g>
-      <circle cx="0" cy="1" r="2.6" fill={color} />
-    </svg>
-  )
-}
-
-function Sun() {
-  return (
-    <svg viewBox="-130 -130 260 260" aria-hidden="true" className="intro-fade absolute top-[2%] right-[-6%] w-[62vmin] max-w-[340px] sm:right-[6%]" style={{ animationDelay: '0.1s' }}>
-      <defs>
-        <radialGradient id="sun-glow">
-          <stop offset="0" stopColor="#FFF3A6" stopOpacity="0.95" />
-          <stop offset="0.45" stopColor="#FFE98A" stopOpacity="0.4" />
-          <stop offset="1" stopColor="#FFE98A" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id="sun-core" cx="0.4" cy="0.35" r="0.75">
-          <stop offset="0" stopColor="#FFF176" />
-          <stop offset="0.7" stopColor="#FFD43B" />
-          <stop offset="1" stopColor="#FFBF2E" />
-        </radialGradient>
-      </defs>
-      <circle r="120" fill="url(#sun-glow)" className="intro-breathe" />
-      <g className="intro-spin">
-        {Array.from({ length: 12 }, (_, i) => (
-          <rect key={i} x="-5" y="-92" width="10" height="26" rx="5" transform={`rotate(${i * 30})`} fill="#FFE46B" opacity="0.55" />
-        ))}
-      </g>
-      <circle r="40" fill="url(#sun-core)" className="intro-breathe" style={{ animationDuration: '5s', animationDelay: '-2s' }} />
-    </svg>
-  )
-}
+// "Eco" bold, the rest lighter, as in the design
+const BOLD_PART = 3
+const FIRST_LETTER_AT = 2.9
+const LETTER_GAP = 0.07
 
 export default function WelcomePage() {
   const { user } = useAuth()
   const next = user ? paths.home : paths.login
 
+  // read once, so marking it seen below doesn't bounce this visit away
+  const [alreadySeen] = useState(() => introStorage.seen())
+
+  useEffect(() => {
+    // counts as seen once the words are on screen
+    const timer = window.setTimeout(introStorage.markSeen, FIRST_LETTER_AT * 1000)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  if (alreadySeen) return <Navigate to={next} replace />
+
+  const letters = env.appName.split('')
+
   return (
-    <main
-      className="relative h-dvh w-full overflow-hidden"
-      style={{ background: 'linear-gradient(180deg, #2F9BEA 0%, #6CC2F4 32%, #B5E5F7 58%, #E6F6E8 72%)' }}
-    >
-      <Sun />
+    <main className="relative min-h-dvh overflow-hidden bg-[radial-gradient(110%_70%_at_85%_0%,rgb(117_185_138/0.6)_0%,rgb(117_185_138/0)_60%),radial-gradient(90%_60%_at_5%_100%,rgb(43_168_154/0.35)_0%,rgb(43_168_154/0)_62%),linear-gradient(160deg,#3F9A73_0%,#2F7E5C_45%,#245C43_100%)] text-white">
+      <div aria-hidden="true" className="intro-bg pointer-events-none absolute inset-0 overflow-hidden">
+        <svg width="100%" height="100%" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 opacity-10">
+          {CONTOURS.map((d, i) => (
+            <path key={i} d={d} fill="none" stroke="#FFFFFF" strokeWidth="1" strokeLinejoin="round" />
+          ))}
+        </svg>
+        <Sprigs />
+        <svg width="100%" height="100%" className="absolute inset-0 opacity-[0.14]">
+          <filter id="intro-grain" x="0" y="0" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves={2} stitchTiles="stitch" />
+            <feColorMatrix type="matrix" values="0 0 0 0 0.06  0 0 0 0 0.2  0 0 0 0 0.15  1.4 0 0 0 -0.45" />
+          </filter>
+          <rect width="100%" height="100%" filter="url(#intro-grain)" />
+        </svg>
+      </div>
 
-      {CLOUDS.map((c, i) => (
-        <div
-          key={i}
-          aria-hidden="true"
-          className="intro-drift absolute left-0"
-          style={{ top: c.top, animationDuration: `${c.duration}s`, animationDelay: `${c.delay}s` }}
-        >
-          <Cloud scale={c.scale * 1.15} />
-        </div>
-      ))}
+      {/* the phone-sized stage from the design, kept centred on any screen */}
+      <div className="absolute top-1/2 left-1/2 h-[844px] w-[390px] -translate-x-1/2 -translate-y-1/2">
+        <div className="intro-rip" style={{ animationDelay: '1s' }} />
+        <div className="intro-rip" style={{ animationDelay: '1.7s' }} />
 
-      {BIRDS.map((b, i) => (
-        <div
-          key={i}
-          aria-hidden="true"
-          className="intro-fly absolute left-0"
-          style={{ top: b.top, animationDuration: `${b.duration}s`, animationDelay: `${b.delay}s` }}
-        >
-          <div className="intro-bob" style={{ animationDelay: `${-i * 0.7}s` }}>
-            <div style={{ transform: `scale(${b.scale})` }}>
-              <Bird color={b.color} />
-            </div>
-          </div>
-        </div>
-      ))}
+        <svg aria-hidden="true" width="110" height="110" viewBox="0 0 110 110" className="intro-mark absolute top-[275px] left-[140px] overflow-visible">
+          <circle className="intro-disc" cx="55" cy="55" r="45" fill="#FFFFFF" />
+          <circle
+            className="intro-ring"
+            cx="55"
+            cy="55"
+            r="51"
+            fill="none"
+            stroke="#00A388"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeDasharray="321"
+            transform="rotate(-90 55 55)"
+          />
+          <g transform="translate(29.16 27.00) scale(0.018792)">
+            <path className="intro-e" fill="#00A388" fillRule="evenodd" d={LOGO_PATH} />
+          </g>
+        </svg>
 
-      <Hills />
-
-      {/* stacked so they don't overlap */}
-      <div className="absolute inset-x-0 top-[40%] flex -translate-y-1/2 flex-col items-center gap-3 px-6 text-center text-forest-800">
         <h1
-          className="intro-title font-display text-[clamp(56px,17vw,104px)] leading-none font-extrabold tracking-[-0.03em]"
-          style={{ textShadow: '0 0 22px rgb(255 255 255 / 0.9), 0 0 6px rgb(255 255 255 / 0.8), 0 3px 0 rgb(255 255 255 / 0.55)' }}
+          aria-label={env.appName}
+          className="absolute inset-x-0 top-[422px] m-0 -translate-y-1/2 text-center font-display text-[60px] leading-[1.14] tracking-[-0.02em] [text-shadow:0_2px_16px_rgb(15_45_33/0.35)]"
         >
-          {env.appName}
+          <span aria-hidden="true">
+            {letters.map((ch, i) => (
+              <span key={i} className="intro-lt">
+                <span
+                  className="intro-l"
+                  style={{ animationDelay: `${(FIRST_LETTER_AT + i * LETTER_GAP).toFixed(2)}s`, fontWeight: i < BOLD_PART ? 800 : 500 }}
+                >
+                  {ch}
+                </span>
+              </span>
+            ))}
+          </span>
         </h1>
-        <p
-          className="intro-tag max-w-[280px] text-[19px] leading-snug font-bold sm:max-w-md sm:text-[22px]"
-          style={{ textShadow: '0 0 14px rgb(255 255 255 / 0.95), 0 0 4px rgb(255 255 255 / 0.85)' }}
-        >
+
+        <p className="intro-tag absolute inset-x-0 top-[478px] mx-auto max-w-[270px] text-center text-[19px] leading-[1.35] font-bold [text-shadow:0_1px_10px_rgb(15_45_33/0.4)]">
           Together, let&rsquo;s make our environment better.
         </p>
       </div>
 
-      <span className="intro-hint absolute inset-x-0 bottom-[max(2rem,env(safe-area-inset-bottom))] text-center text-[13px] font-semibold tracking-[0.06em] text-[#F3F2E9]">
-        <span className="intro-hint-pulse inline-block" style={{ textShadow: '0 1px 6px rgb(11 42 32 / 0.7)' }}>
-          Tap anywhere to begin
-        </span>
+      <span className="intro-hint absolute inset-x-0 bottom-[max(30px,env(safe-area-inset-bottom))] text-center text-[13px] font-semibold tracking-[0.06em] [text-shadow:0_1px_6px_rgb(15_45_33/0.7)]">
+        Tap anywhere to continue
       </span>
 
-      {/* tap anywhere to continue */}
+      {/* the whole screen is the link; Enter works on a focused link, Space is added below */}
       <Link
         to={next}
-        aria-label={`Continue to ${user ? 'the app' : 'log in'}`}
-        className="absolute inset-0 z-10 focus-visible:outline-offset-[-6px]"
+        replace
+        aria-label={user ? 'Continue to EcoTrack' : 'Continue to log in'}
+        onClick={introStorage.markSeen}
+        onKeyDown={(e) => {
+          if (e.key === ' ') {
+            e.preventDefault()
+            e.currentTarget.click()
+          }
+        }}
+        className="absolute inset-0 z-10 focus-visible:outline-3 focus-visible:outline-offset-[-6px] focus-visible:outline-white"
       />
     </main>
   )

@@ -15,6 +15,7 @@ interface SheetProps {
 export function Sheet({ open, onClose, title, icon, children }: SheetProps) {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
+  const overlayRef = useRef<HTMLDivElement>(null)
   // ref so a new onClose doesn't rerun the effect
   const closeRef = useRef(onClose)
   closeRef.current = onClose
@@ -25,10 +26,26 @@ export function Sheet({ open, onClose, title, icon, children }: SheetProps) {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current()
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
-    // focus the first field for keyboard users
-    panelRef.current?.querySelector<HTMLElement>('input, textarea, button')?.focus()
+    // focus the first field with a mouse/keyboard; on phones that would pop the keyboard straight away
+    const fine = window.matchMedia?.('(pointer: fine)').matches ?? true
+    const first = panelRef.current?.querySelector<HTMLElement>(fine ? 'input, textarea, button' : 'button')
+    first?.focus({ preventScroll: true })
+
+    // keep the sheet above the phone keyboard instead of leaving a blank gap
+    const vv = window.visualViewport
+    const fit = () => {
+      const el = overlayRef.current
+      if (!el || !vv) return
+      el.style.height = `${vv.height}px`
+      el.style.top = `${vv.offsetTop}px`
+    }
+    vv?.addEventListener('resize', fit)
+    vv?.addEventListener('scroll', fit)
+    fit()
     return () => {
       document.removeEventListener('keydown', onKey)
+      vv?.removeEventListener('resize', fit)
+      vv?.removeEventListener('scroll', fit)
       document.body.style.overflow = ''
       previous?.focus()
     }
@@ -37,14 +54,17 @@ export function Sheet({ open, onClose, title, icon, children }: SheetProps) {
   if (!open) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex animate-fade flex-col justify-end bg-forest-950/60 md:items-center md:justify-center md:p-6">
+    <div
+      ref={overlayRef}
+      className="fixed inset-x-0 top-0 z-[60] flex h-dvh animate-fade flex-col justify-end bg-forest-950/60 md:items-center md:justify-center md:p-6"
+    >
       <button type="button" aria-label="Close" className="absolute inset-0 cursor-default" onClick={onClose} tabIndex={-1} />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative flex max-h-[92dvh] w-full animate-sheet flex-col gap-4 overflow-y-auto rounded-t-[26px] bg-gradient-to-b from-white via-paper to-mint-50 px-5 pt-3 pb-8 md:max-w-md md:animate-rise md:rounded-[26px] md:pt-6"
+        className="relative flex max-h-[92%] w-full animate-sheet flex-col gap-4 overflow-y-auto overscroll-contain rounded-t-[26px] bg-gradient-to-b from-white via-paper to-mint-50 px-5 pt-3 pb-[max(2rem,calc(env(safe-area-inset-bottom)+1rem))] md:max-w-md md:animate-rise md:rounded-[26px] md:pt-6"
       >
         <span className="h-1 w-10 self-center rounded-full bg-line md:hidden" />
         {icon}

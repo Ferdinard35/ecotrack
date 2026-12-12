@@ -13,6 +13,7 @@ import { getErrorMessage } from '../../lib/api'
 import { plural } from '../../lib/format'
 import { paths } from '../../routes/paths'
 import { residenceService } from '../../services'
+import { LogoBadge } from '../../components/Logo'
 
 // works logged out too
 export default function JoinInvitePage() {
@@ -49,9 +50,7 @@ export default function JoinInvitePage() {
 
       <div className="relative flex w-full max-w-md flex-col items-center gap-5">
         <span className="flex items-center gap-2.5 text-white">
-          <span className="flex size-9 items-center justify-center rounded-[10px] bg-gradient-to-br from-leaf-300 to-leaf-400 text-forest-900">
-            <Icon name="leaf" size={20} />
-          </span>
+          <LogoBadge className="size-9" />
           <span className="font-display text-xl font-bold tracking-tight">{env.appName}</span>
         </span>
 
@@ -61,7 +60,7 @@ export default function JoinInvitePage() {
           ) : preview.error || !r ? (
             <div className="flex flex-col gap-4">
               <ErrorNotice message={preview.error ?? 'This invite link is not valid.'} />
-              <ButtonLink to={user ? paths.residenceStart : paths.welcome} variant="soft" size="md">
+              <ButtonLink to={user ? paths.residenceStart : paths.login} variant="soft" size="md">
                 {user ? 'Find another residence' : 'Go to EcoTrack'}
               </ButtonLink>
             </div>
@@ -75,7 +74,7 @@ export default function JoinInvitePage() {
                 <div className="flex min-w-0 flex-col gap-1">
                   <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-forest-800">{r.name}</h1>
                   <span className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
-                    {plural(r.memberCount, 'member')}
+                    {plural(r.residentCount, 'resident')}
                     {r.verified && <VerifiedBadge />}
                   </span>
                 </div>
@@ -107,13 +106,13 @@ export default function JoinInvitePage() {
                 </>
               ) : alreadyHere ? (
                 <>
-                  <p className="text-sm font-semibold text-forest-650">You&rsquo;re already a member here.</p>
+                  <p className="text-sm font-semibold text-forest-650">You already live here.</p>
                   <ButtonLink to={paths.home}>Go to {r.name}</ButtonLink>
                 </>
               ) : membership ? (
                 <>
                   <p className="text-[13px] leading-relaxed text-muted">
-                    You&rsquo;re a member of <strong className="text-forest-800">{membership.residence.name}</strong>. You can only belong to one residence at a time, so leave it first from your Account page.
+                    You&rsquo;re a resident of <strong className="text-forest-800">{membership.residence.name}</strong>. You can only belong to one residence at a time, so leave it first from your Account page.
                   </p>
                   <ButtonLink to={paths.account} variant="soft">
                     Go to Account

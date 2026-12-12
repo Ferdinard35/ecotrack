@@ -2,7 +2,7 @@
 import mongoose from 'mongoose';
 import { describe, expect, it } from 'vitest';
 import { withTransaction } from '../src/config/db';
-import { Membership, Residence, User } from '../src/models';
+import { Resident, Residence, User } from '../src/models';
 import { ensureSuperuser } from '../src/services/auth.service';
 import { backfillOwners } from '../src/services/ownership';
 import { createResidence, freshSpot, joinWithCode, registerAs, signUp } from './helpers';
@@ -49,7 +49,7 @@ describe('the database enforces an owner', () => {
     const other = await signUp();
     await joinWithCode(other, residence.inviteCode);
     await expect(
-      Membership.updateOne({ user: other.id, residence: residence._id }, { $set: { role: 'owner' } }),
+      Resident.updateOne({ user: other.id, residence: residence._id }, { $set: { role: 'owner' } }),
     ).rejects.toThrow(/duplicate key/i);
   });
 
@@ -58,11 +58,11 @@ describe('the database enforces an owner', () => {
     const { residence } = await createResidence(owner, 'Rollback Residence');
     await expect(
       withTransaction(async (session) => {
-        await Membership.updateOne({ user: owner.id, residence: residence._id }, { $set: { role: 'admin' } }, { session });
+        await Resident.updateOne({ user: owner.id, residence: residence._id }, { $set: { role: 'admin' } }, { session });
         throw new Error('stop halfway');
       }),
     ).rejects.toThrow('stop halfway');
-    expect((await Membership.findOne({ user: owner.id }).lean())?.role).toBe('owner');
+    expect((await Resident.findOne({ user: owner.id }).lean())?.role).toBe('owner');
   });
 });
 
@@ -73,7 +73,7 @@ describe('backfill for older data', () => {
     const withMembers = residenceDoc('Old Data Lodge');
     const empty = residenceDoc('Empty Old Lodge');
     await raw('residences').insertMany([withMembers, empty], { bypassDocumentValidation: true });
-    await Membership.create([
+    await Resident.create([
       { user: early.id, residence: withMembers._id, role: 'resident', status: 'active', joinedAt: new Date(Date.now() - 10_000) },
       { user: late.id, residence: withMembers._id, role: 'resident', status: 'active', joinedAt: new Date() },
     ]);
@@ -82,7 +82,7 @@ describe('backfill for older data', () => {
     expect(result.promoted).toBe(1);
     expect(result.ownerless).toContain('Empty Old Lodge');
     expect((await Residence.findById(withMembers._id).lean())?.owner?.toString()).toBe(early.id);
-    expect((await Membership.findOne({ user: early.id }).lean())?.role).toBe('owner');
+    expect((await Resident.findOne({ user: early.id }).lean())?.role).toBe('owner');
 
     await raw('residences').deleteOne({ _id: empty._id });
   });
@@ -104,8 +104,8 @@ describe('when the configured admin email owns a residence', () => {
     await quietly(() => ensureSuperuser());
 
     expect((await User.findById(adminToBe.id).lean())?.systemRole).toBe('superuser');
-    expect(await Membership.countDocuments({ user: adminToBe.id })).toBe(0);
+    expect(await Resident.countDocuments({ user: adminToBe.id })).toBe(0);
     expect((await Residence.findById(residence._id).lean())?.owner?.toString()).toBe(next.id);
-    expect((await Membership.findOne({ user: next.id }).lean())?.role).toBe('owner');
+    expect((await Resident.findOne({ user: next.id }).lean())?.role).toBe('owner');
   });
 });

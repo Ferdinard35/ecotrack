@@ -1,6 +1,6 @@
 // the platform account managing everybody else's account
 import { beforeAll, describe, expect, it } from 'vitest';
-import { Comment, Membership, Report, Residence, User, Vote } from '../src/models';
+import { Comment, Resident, Report, Residence, User, Vote } from '../src/models';
 import { api, createResidence, fileReport, joinWithCode, PASSWORD, platformAccount, signUp, type TestUser } from './helpers';
 
 let platform: TestUser;
@@ -30,6 +30,26 @@ describe('account list', () => {
   it('is closed to everyone else', async () => {
     const user = await signUp();
     expect((await api().get('/api/console/accounts').set(user.auth)).status).toBe(403);
+  });
+});
+
+describe('confirming an email by hand', () => {
+  it('lets someone whose code never arrived log in', async () => {
+    const email = `no-code-${Date.now()}@example.com`;
+    expect((await api().post('/api/auth/register').send({ name: 'No Code', email, password: PASSWORD })).status).toBe(201);
+    expect((await api().post('/api/auth/login').send({ email, password: PASSWORD })).status).toBe(403);
+
+    const account = (await list(`?q=${email}`)).body.items[0];
+    expect(account.emailVerified).toBe(false);
+    const res = await api().post(`/api/console/accounts/${account._id}/confirm-email`).set(platform.auth);
+    expect(res.status).toBe(200);
+    expect((await api().post('/api/auth/login').send({ email, password: PASSWORD })).status).toBe(200);
+    expect((await api().post(`/api/console/accounts/${account._id}/confirm-email`).set(platform.auth)).status).toBe(409);
+  });
+
+  it('is only for the platform account', async () => {
+    const user = await signUp();
+    expect((await api().post(`/api/console/accounts/${user.id}/confirm-email`).set(user.auth)).status).toBe(403);
   });
 });
 
@@ -79,7 +99,7 @@ describe('deleting', () => {
 
     expect(await User.exists({ _id: leaving.id })).toBeNull();
     expect(await Report.exists({ _id: theirs._id })).toBeNull();
-    expect(await Membership.countDocuments({ user: leaving.id })).toBe(0);
+    expect(await Resident.countDocuments({ user: leaving.id })).toBe(0);
     expect(await Vote.countDocuments({ user: leaving.id })).toBe(0);
     expect(await Comment.countDocuments({ author: leaving.id })).toBe(0);
     const kept = await Report.findById(ownersReport._id).lean();
@@ -94,7 +114,7 @@ describe('deleting', () => {
 
     expect((await remove(owner.id, owner.email)).status).toBe(200);
     expect((await Residence.findById(residence._id).lean())?.owner?.toString()).toBe(next.id);
-    expect((await Membership.findOne({ user: next.id }).lean())?.role).toBe('owner');
+    expect((await Resident.findOne({ user: next.id }).lean())?.role).toBe('owner');
   });
 
   it('refuses when they are the only member, so no residence is left without an owner', async () => {

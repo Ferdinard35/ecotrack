@@ -4,6 +4,7 @@ import { useAuth } from '../hooks'
 import { paths } from '../routes/paths'
 import { Contours } from './Decor'
 import { Icon, type IconName } from './Icon'
+import { LogoBadge } from './Logo'
 
 interface NavItem {
   to: string
@@ -88,10 +89,8 @@ export function DesktopNav() {
   return (
     <nav aria-label="Main" className="sticky top-0 z-30 hidden border-b border-forest-600/20 bg-forest-800 md:block">
       <div className="mx-auto flex h-16 max-w-5xl items-center gap-2 px-8">
-        <Link to={items[0].to} className="mr-3 flex shrink-0 items-center gap-2.5 text-white lg:mr-6">
-          <span className="flex size-9 items-center justify-center rounded-[10px] bg-gradient-to-br from-leaf-300 to-leaf-400 text-forest-900">
-            <Icon name="leaf" size={20} />
-          </span>
+        <Link to={isSuperuser ? paths.console : paths.home} aria-label={`${env.appName} home`} className="mr-3 flex shrink-0 items-center gap-2.5 text-white lg:mr-6">
+          <LogoBadge className="size-9" />
           <span className="font-display text-xl font-bold tracking-tight">{env.appName}</span>
         </Link>
         {items

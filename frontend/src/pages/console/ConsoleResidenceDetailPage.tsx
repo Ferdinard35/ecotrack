@@ -12,7 +12,7 @@ import { getErrorMessage } from '../../lib/api'
 import { plural, timeAgo } from '../../lib/format'
 import { paths } from '../../routes/paths'
 import { consoleService } from '../../services'
-import type { ResidenceMember } from '../../types'
+import type { Resident } from '../../types'
 
 const dateFormat = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -25,15 +25,15 @@ function Fact({ label, value }: { label: string; value: string | number }) {
   )
 }
 
-type MemberAction = { kind: 'owner' | 'remove'; member: ResidenceMember }
+type ResidentAction = { kind: 'owner' | 'remove'; resident: Resident }
 
-// members and join requests of one residence, managed from here
-function ManageMembers({ residenceId, onChanged }: { residenceId: string; onChanged: () => void }) {
+// residents and join requests of one residence, managed from here
+function ManageResidents({ residenceId, onChanged }: { residenceId: string; onChanged: () => void }) {
   const notify = useToast()
-  const data = useFetch(() => consoleService.members(residenceId), [residenceId])
+  const data = useFetch(() => consoleService.residents(residenceId), [residenceId])
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [action, setAction] = useState<MemberAction | null>(null)
+  const [action, setAction] = useState<ResidentAction | null>(null)
   const [actionBusy, setActionBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -57,12 +57,12 @@ function ManageMembers({ residenceId, onChanged }: { residenceId: string; onChan
     setActionBusy(true)
     setActionError(null)
     try {
-      const m = action.member
+      const m = action.resident
       if (action.kind === 'owner') {
-        await consoleService.setMemberRole(residenceId, m._id, 'owner')
+        await consoleService.setResidentRole(residenceId, m._id, 'owner')
         notify(`${m.user.name} is now the owner`)
       } else {
-        await consoleService.removeMember(residenceId, m._id)
+        await consoleService.removeResident(residenceId, m._id)
         notify(`${m.user.name} was removed`)
       }
       setAction(null)
@@ -75,24 +75,24 @@ function ManageMembers({ residenceId, onChanged }: { residenceId: string; onChan
     }
   }
 
-  const members = data.data?.members ?? []
+  const residents = data.data?.residents ?? []
   const requests = data.data?.requests ?? []
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-display text-[19px] font-bold text-forest-800">Members</h2>
+      <h2 className="font-display text-[19px] font-bold text-forest-800">Residents</h2>
       {error && <ErrorNotice message={error} />}
       {data.error ? (
         <ErrorNotice message={data.error} onRetry={data.reload} />
       ) : data.loading && !data.data ? (
         <SkeletonList count={3} height="h-16" />
-      ) : members.length === 0 ? (
-        <EmptyState icon="user" title="No members yet">
+      ) : residents.length === 0 ? (
+        <EmptyState icon="user" title="No residents yet">
           Share the invite code, or approve a request below. You can make someone the owner once they&rsquo;ve joined.
         </EmptyState>
       ) : (
         <ul className="flex flex-col gap-2">
-          {members.map((m) => (
+          {residents.map((m) => (
             <li key={m._id} className="card flex flex-col gap-3 rounded-2xl p-3.5 shadow-none sm:flex-row sm:items-center">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex flex-wrap items-center gap-2">
@@ -111,17 +111,17 @@ function ManageMembers({ residenceId, onChanged }: { residenceId: string; onChan
                     onClick={() =>
                       run(
                         m._id,
-                        () => consoleService.setMemberRole(residenceId, m._id, m.role === 'admin' ? 'resident' : 'admin'),
+                        () => consoleService.setResidentRole(residenceId, m._id, m.role === 'admin' ? 'resident' : 'admin'),
                         m.role === 'admin' ? `${m.user.name} is now a resident` : `${m.user.name} is now an admin`,
                       )
                     }
                   >
                     {m.role === 'admin' ? 'Make resident' : 'Make admin'}
                   </Button>
-                  <Button size="sm" variant="soft" className="h-9" onClick={() => setAction({ kind: 'owner', member: m })}>
+                  <Button size="sm" variant="soft" className="h-9" onClick={() => setAction({ kind: 'owner', resident: m })}>
                     Make owner
                   </Button>
-                  <Button size="sm" variant="danger-outline" className="h-9" onClick={() => setAction({ kind: 'remove', member: m })}>
+                  <Button size="sm" variant="danger-outline" className="h-9" onClick={() => setAction({ kind: 'remove', resident: m })}>
                     Remove
                   </Button>
                 </div>
@@ -170,7 +170,7 @@ function ManageMembers({ residenceId, onChanged }: { residenceId: string; onChan
 
       <ConfirmSheet
         open={action?.kind === 'owner'}
-        title={`Make ${action?.member.user.name ?? 'them'} the owner?`}
+        title={`Make ${action?.resident.user.name ?? 'them'} the owner?`}
         message="There's one owner per residence. If someone owns it now, they become an admin."
         confirmLabel="Make owner"
         tone="neutral"
@@ -182,9 +182,9 @@ function ManageMembers({ residenceId, onChanged }: { residenceId: string; onChan
       />
       <ConfirmSheet
         open={action?.kind === 'remove'}
-        title={`Remove ${action?.member.user.name ?? 'member'}?`}
+        title={`Remove ${action?.resident.user.name ?? 'resident'}?`}
         message="They lose access straight away. Their reports and comments stay."
-        confirmLabel="Remove member"
+        confirmLabel="Remove resident"
         busy={actionBusy}
         error={actionError}
         onConfirm={confirm}
@@ -278,7 +278,7 @@ export default function ConsoleResidenceDetailPage() {
           {r.description && <p className="text-sm leading-relaxed text-ink">{r.description}</p>}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <Fact label="Owner" value={d.owner ? d.owner.name : 'None'} />
-            <Fact label="Members" value={d.memberCount} />
+            <Fact label="Residents" value={d.residentCount} />
             <Fact label="Reports" value={d.reportCount} />
             <Fact label="Requests" value={d.pendingCount} />
             <Fact label="Radius" value={`${r.radiusMeters} m`} />
@@ -303,7 +303,7 @@ export default function ConsoleResidenceDetailPage() {
           {r.verified ? 'Remove verified badge' : 'Verify residence'}
         </Button>
 
-        <ManageMembers
+        <ManageResidents
           residenceId={r._id}
           onChanged={() => void consoleService.residence(id).then(detail.setData).catch(() => {})}
         />
@@ -333,7 +333,7 @@ export default function ConsoleResidenceDetailPage() {
         <section className="mt-2 flex flex-col gap-2 rounded-2xl border border-danger/25 bg-danger-soft/40 p-4">
           <h2 className="text-sm font-bold text-danger">Delete residence</h2>
           <p className="text-xs leading-relaxed text-muted">
-            Removes the residence, its {plural(d.memberCount, 'membership')}, {plural(d.reportCount, 'report')}, their votes, comments, history and photos. This can&rsquo;t be undone.
+            Removes the residence, its {plural(d.residentCount, 'resident')}, {plural(d.reportCount, 'report')}, their votes, comments, history and photos. This can&rsquo;t be undone.
           </p>
           <Button
             variant="danger"
@@ -356,7 +356,7 @@ export default function ConsoleResidenceDetailPage() {
         title={`Delete ${r.name}?`}
         message={
           <>
-            Everything in this residence is deleted for good: {plural(d.reportCount, 'report')}, photos and {plural(d.memberCount, 'membership')}. Type the residence&rsquo;s name to confirm.
+            Everything in this residence is deleted for good: {plural(d.reportCount, 'report')}, photos and {plural(d.residentCount, 'resident')}. Type the residence&rsquo;s name to confirm.
           </>
         }
         confirmLabel="Delete for good"

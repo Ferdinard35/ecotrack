@@ -41,11 +41,11 @@ export function PageTitle({ children, className = '' }: { children: ReactNode; c
   return <h1 className={`font-display text-[30px] leading-tight font-extrabold tracking-tight md:text-4xl ${className}`}>{children}</h1>
 }
 
-// stuck to the bottom on phones, inline on bigger screens
+// sticks to the bottom on phones but stays in the flow, so it never sits on top of the last field
 export function ActionBar({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <div
-      className={`fixed inset-x-0 bottom-0 z-30 border-t border-sage/35 bg-gradient-to-b from-white to-[#f3f8f4] px-5 pt-3 pb-[max(1.75rem,env(safe-area-inset-bottom))] md:static md:mt-2 md:border-0 md:bg-none md:p-0 ${className}`}
+      className={`sticky bottom-0 z-20 -mx-5 -mb-8 mt-2 border-t border-sage/35 bg-gradient-to-b from-white/95 to-[#f3f8f4] px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur md:static md:mx-0 md:mb-0 md:border-0 md:bg-none md:p-0 md:backdrop-blur-none ${className}`}
     >
       {children}
     </div>

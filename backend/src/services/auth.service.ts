@@ -3,7 +3,7 @@ import { trusted, type Types } from 'mongoose';
 import { withTransaction } from '../config/db';
 import { env } from '../config/env';
 import type { ResidenceRole, SystemRole } from '../constants';
-import { Membership, Residence, User, toPublicUser } from '../models';
+import { Resident, Residence, User, toPublicUser } from '../models';
 import { HttpError, notFound } from '../utils/HttpError';
 import { signToken, verifyToken } from '../utils/token';
 import { handOverOwnership } from './ownership';
@@ -55,8 +55,8 @@ export function residenceSummary(r: ResidenceDoc, role?: ResidenceRole | null) {
 // active membership + any pending request
 export async function sessionFor(userId: string) {
   const [active, pending] = await Promise.all([
-    Membership.findOne({ user: userId, status: 'active' }).populate<{ residence: ResidenceDoc }>('residence').lean(),
-    Membership.findOne({ user: userId, status: 'pending' }).populate<{ residence: ResidenceDoc }>('residence').lean(),
+    Resident.findOne({ user: userId, status: 'active' }).populate<{ residence: ResidenceDoc }>('residence').lean(),
+    Resident.findOne({ user: userId, status: 'pending' }).populate<{ residence: ResidenceDoc }>('residence').lean(),
   ]);
   return {
     membership:
@@ -145,7 +145,7 @@ export async function resolveToken(token: string): Promise<AuthUser> {
   }
   const [user, membership] = await Promise.all([
     User.findById(payload.sub).select('systemRole tokenVersion suspendedAt').lean(),
-    Membership.findOne({ user: payload.sub, status: 'active' })
+    Resident.findOne({ user: payload.sub, status: 'active' })
       .select('residence role')
       .populate<{ residence: { _id: Types.ObjectId; slug: string } | null }>('residence', 'slug')
       .lean(),
@@ -200,13 +200,13 @@ export async function ensureSuperuser() {
     try {
       await withTransaction(async (session) => {
         const handed = await handOverOwnership(existing._id, session);
-        const released = await Membership.deleteMany({ user: existing._id }, { session });
-        if (handed) console.log(`Ownership of ${handed} residence(s) handed to the next member`);
+        const released = await Resident.deleteMany({ user: existing._id }, { session });
+        if (handed) console.log(`Ownership of ${handed} residence(s) handed to the next resident`);
         if (released.deletedCount) console.log(`Superuser taken out of ${released.deletedCount} residence membership(s)`);
       });
     } catch (err) {
       if (!(err instanceof HttpError)) throw err;
-      console.warn(`SEED_ADMIN_EMAIL account was not made superuser: ${err.message}. Add another member to that residence first.`);
+      console.warn(`SEED_ADMIN_EMAIL account was not made superuser: ${err.message}. Add another resident to that residence first.`);
       return;
     }
     await keepOnlySuperuser(existing._id);

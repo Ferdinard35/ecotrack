@@ -17,7 +17,7 @@ API reference: [API.md](API.md) · Database design: [DATABASE.md](DATABASE.md)
 ```bash
 npm install
 cp .env.example .env     # then fill in the values (see below)
-npm run db:migrate       # creates collections, validators and indexes
+npm run db:migrate       # creates or renames collections, validators and indexes
 npm run seed             # creates the 5 categories and the superuser (re-run to sync the password)
 npm run dev              # http://localhost:5000
 ```
@@ -56,7 +56,7 @@ The server refuses to start and lists what is missing if a required variable is 
 | `npm run build` | Compile TypeScript to `dist/` |
 | `npm start` | Run the compiled server |
 | `npm run typecheck` | Type-check without building |
-| `npm run db:migrate` | Create collections, apply database validators, sync indexes, fill in residence owners (safe to re-run) |
+| `npm run db:migrate` | Rename old collections (`memberships` → `residents`), create collections, apply database validators, sync indexes, fill in residence owners and mark older categories as shared (safe to re-run) |
 | `npm test` | Run the API tests in `test/` against a throwaway in-memory MongoDB (never touches Atlas, Cloudinary or email) |
 | `npm run seed` | Add default categories and the superuser; if they exist, sync the password with `.env` (safe to re-run) |
 
@@ -66,7 +66,7 @@ The server refuses to start and lists what is missing if a required variable is 
 src/
   config/        env validation, database, Cloudinary
   constants/     roles, statuses, residence and other limits (served to the frontend via /api/meta)
-  models/        User, Report, Category, Vote, Comment, StatusHistory (Mongoose schemas)
+  models/        User, Residence, Resident, Report, Category, Vote, Comment, StatusHistory, EmailCode (Mongoose schemas)
   services/      business rules and all database access (transactions live here)
   db/            MongoDB $jsonSchema validators
   middleware/    auth (JWT, superuser, residence roles), photo upload, error handling

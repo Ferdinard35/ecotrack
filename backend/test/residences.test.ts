@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Membership, Residence } from '../src/models';
+import { Resident, Residence } from '../src/models';
 import { api, createResidence, freshSpot, joinWithCode, signUp } from './helpers';
 
 // ~0.001 degrees of latitude is about 111 m
@@ -113,11 +113,40 @@ describe('leaving and invites', () => {
     const resident = await signUp();
     await joinWithCode(resident, residence.inviteCode);
 
-    expect((await api().post('/api/residence/leave').set(owner.auth)).status).toBe(409);
+    const ownerLeaves = await api().post('/api/residence/leave').set(owner.auth);
+    expect(ownerLeaves.status).toBe(409);
+    expect(ownerLeaves.body.details.code).toBe('TRANSFER_FIRST');
     const left = await api().post('/api/residence/leave').set(resident.auth);
     expect(left.status).toBe(200);
     expect(left.body.membership).toBeNull();
-    expect(await Membership.countDocuments({ residence: residence._id, role: 'owner', status: 'active' })).toBe(1);
+    expect(await Resident.countDocuments({ residence: residence._id, role: 'owner', status: 'active' })).toBe(1);
+  });
+
+  it('an owner living alone can close the residence, and only then', async () => {
+    const owner = await signUp();
+    const { residence } = await createResidence(owner, 'Lonely Lodge');
+
+    const leave = await api().post('/api/residence/leave').set(owner.auth);
+    expect(leave.status).toBe(409);
+    expect(leave.body.details.code).toBe('ONLY_RESIDENT');
+
+    expect((await api().post('/api/residence/close').set(owner.auth).send({ confirmName: 'wrong name' })).status).toBe(400);
+    const closed = await api().post('/api/residence/close').set(owner.auth).send({ confirmName: 'lonely lodge' });
+    expect(closed.status).toBe(200);
+    expect(closed.body.membership).toBeNull();
+    expect(await Residence.exists({ _id: residence._id })).toBeNull();
+    expect(await Resident.countDocuments({ residence: residence._id })).toBe(0);
+  });
+
+  it("can't close a residence other people live in", async () => {
+    const owner = await signUp();
+    const { residence } = await createResidence(owner, 'Busy Lodge');
+    const resident = await signUp();
+    await joinWithCode(resident, residence.inviteCode);
+    const res = await api().post('/api/residence/close').set(owner.auth).send({ confirmName: 'Busy Lodge' });
+    expect(res.status).toBe(409);
+    expect(await Residence.exists({ _id: residence._id })).not.toBeNull();
+    expect((await api().post('/api/residence/close').set(resident.auth).send({ confirmName: 'Busy Lodge' })).status).toBe(403);
   });
 
   it('a new invite code retires the old one', async () => {

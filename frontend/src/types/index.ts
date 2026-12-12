@@ -56,7 +56,7 @@ export interface MeResponse extends Session {
 
 export interface ResidenceListItem extends ResidenceSummary {
   location: { lng: number; lat: number }
-  memberCount: number
+  residentCount: number
   // "near you" only
   distanceMeters?: number
   inside?: boolean
@@ -65,13 +65,15 @@ export interface ResidenceListItem extends ResidenceSummary {
 }
 
 export interface CurrentResidence {
+  // owner only: suggested categories waiting for approval
+  pendingCategoryCount?: number
   residence: ResidenceListItem & { inviteCode?: string }
   role: ResidenceRole
-  memberCount: number
+  residentCount: number
   pendingCount: number
 }
 
-export interface ResidenceMember {
+export interface Resident {
   _id: string
   role: ResidenceRole
   joinedAt: string | null
@@ -85,10 +87,11 @@ export interface JoinRequest {
 }
 
 export interface ResidenceAdminStats {
-  members: number
+  residents: number
   admins: number
   pendingRequests: number
   awaitingReview: number
+  pendingCategories: number
 }
 
 export interface ConsoleResidence {
@@ -98,7 +101,7 @@ export interface ConsoleResidence {
   verified: boolean
   createdAt: string
   owner: { _id: string; name: string; email: string } | null
-  memberCount: number
+  residentCount: number
   reportCount: number
 }
 
@@ -116,7 +119,7 @@ export interface ConsoleResidenceDetail {
   }
   owner: { _id: string; name: string; email: string } | null
   admins: string[]
-  memberCount: number
+  residentCount: number
   reportCount: number
   pendingCount: number
   duplicates: ResidenceListItem[]
@@ -128,6 +131,9 @@ export interface DuplicatePair {
   distanceMeters: number
 }
 
+// approved categories are on everyone's list. pending = a resident's suggestion the owner hasn't approved
+export type CategoryStatus = 'approved' | 'pending'
+
 export interface Category {
   _id: string
   name: string
@@ -135,8 +141,17 @@ export interface Category {
   description: string
   icon: string
   isActive: boolean
+  // null for the ones every residence shares
+  residence: string | null
+  status: CategoryStatus
   createdAt: string
   updatedAt: string
+}
+
+// the owner's list of their residence's own categories
+export interface OwnCategory extends Category {
+  createdBy: { _id: string; name: string } | null
+  reportCount: number
 }
 
 export interface Photo {
@@ -148,7 +163,7 @@ export interface Report {
   _id: string
   title: string
   description: string
-  category: Pick<Category, '_id' | 'name' | 'slug' | 'icon'>
+  category: Pick<Category, '_id' | 'name' | 'slug' | 'icon' | 'status'>
   location: string
   photo: Photo | null
   status: ReportStatus
@@ -266,7 +281,9 @@ export interface ReportQuery {
 export interface ReportInput {
   title: string
   description: string
-  category: string
+  // empty when suggesting a new category instead
+  category?: string
+  newCategory?: { name: string; description?: string }
   location: string
   photo?: File | null
   removePhoto?: boolean

@@ -4,14 +4,14 @@ import { trusted, type Types } from 'mongoose';
 import { deleteResidenceImages } from '../config/cloudinary';
 import { withTransaction } from '../config/db';
 import { RESIDENCE_LIMITS } from '../constants';
-import { Comment, Membership, Report, Residence, StatusHistory, Vote } from '../models';
+import { Category, Comment, Resident, Report, Residence, StatusHistory, Vote } from '../models';
 import { HttpError, notFound } from '../utils/HttpError';
 import { escapeRegex, paginate } from '../utils/validate';
 import * as residence from './residence.service';
 import { setOwner } from './ownership';
-import { findDuplicates, memberCounts } from './residence.service';
+import { findDuplicates, residentCounts } from './residence.service';
 
-type Acting = Parameters<typeof residence.listMembers>[0];
+type Acting = Parameters<typeof residence.listResidents>[0];
 
 // the superuser isn't a member anywhere, so act as the owner of the residence being managed
 async function actingOwner(id: string): Promise<Acting> {
@@ -20,10 +20,10 @@ async function actingOwner(id: string): Promise<Acting> {
   return { id: 'platform', residenceId: r._id.toString(), residenceSlug: r.slug, role: 'owner' };
 }
 
-export async function members(id: string) {
+export async function residents(id: string) {
   const as = await actingOwner(id);
-  const [active, requests] = await Promise.all([residence.listMembers(as), residence.listRequests(as)]);
-  return { members: active, requests };
+  const [active, requests] = await Promise.all([residence.listResidents(as), residence.listRequests(as)]);
+  return { residents: active, requests };
 }
 
 export async function approveRequest(id: string, membershipId: string) {
@@ -34,15 +34,15 @@ export async function rejectRequest(id: string, membershipId: string) {
   await residence.rejectRequest(await actingOwner(id), membershipId);
 }
 
-export async function removeMember(id: string, membershipId: string) {
-  await residence.removeMember(await actingOwner(id), membershipId);
+export async function removeResident(id: string, membershipId: string) {
+  await residence.removeResident(await actingOwner(id), membershipId);
 }
 
 // owner / admin / resident. making someone owner turns the old owner into an admin
-export async function setMemberRole(id: string, membershipId: string, role: 'owner' | 'admin' | 'resident') {
+export async function setResidentRole(id: string, membershipId: string, role: 'owner' | 'admin' | 'resident') {
   const as = await actingOwner(id);
-  const target = await Membership.findOne({ _id: membershipId, residence: as.residenceId, status: 'active' });
-  if (!target) throw notFound('Member');
+  const target = await Resident.findOne({ _id: membershipId, residence: as.residenceId, status: 'active' });
+  if (!target) throw notFound('Resident');
   if (role !== 'owner') {
     if (target.role === 'owner') throw new HttpError(409, 'Pick a new owner first, the old one becomes an admin');
     return residence.setRole(as, membershipId, role);
@@ -61,7 +61,7 @@ async function reportCounts(ids: Types.ObjectId[]) {
 }
 
 async function owners(ids: Types.ObjectId[]) {
-  const rows = await Membership.find({ residence: trusted({ $in: ids }), role: 'owner', status: 'active' })
+  const rows = await Resident.find({ residence: trusted({ $in: ids }), role: 'owner', status: 'active' })
     .populate<{ user: { _id: Types.ObjectId; name: string; email: string } | null }>('user', 'name email')
     .lean();
   return new Map(
@@ -83,7 +83,7 @@ export async function listResidences(query: { verified?: boolean; q?: string; pa
     Residence.countDocuments(filter),
   ]);
   const ids = rows.map((r) => r._id);
-  const [members, reports, ownerMap] = await Promise.all([memberCounts(ids), reportCounts(ids), owners(ids)]);
+  const [residents, reports, ownerMap] = await Promise.all([residentCounts(ids), reportCounts(ids), owners(ids)]);
 
   return {
     items: rows.map((r) => ({
@@ -93,7 +93,7 @@ export async function listResidences(query: { verified?: boolean; q?: string; pa
       verified: r.verified,
       createdAt: r.createdAt,
       owner: ownerMap.get(r._id.toString()) ?? null,
-      memberCount: members.get(r._id.toString()) ?? 0,
+      residentCount: residents.get(r._id.toString()) ?? 0,
       reportCount: reports.get(r._id.toString()) ?? 0,
     })),
     ...paginate(query.page, query.limit, total),
@@ -103,14 +103,14 @@ export async function listResidences(query: { verified?: boolean; q?: string; pa
 export async function getResidence(id: string) {
   const r = await Residence.findById(id).lean();
   if (!r) throw notFound('Residence');
-  const [members, reports, ownerMap, admins, pending, duplicates] = await Promise.all([
-    memberCounts([r._id]),
+  const [residents, reports, ownerMap, admins, pending, duplicates] = await Promise.all([
+    residentCounts([r._id]),
     reportCounts([r._id]),
     owners([r._id]),
-    Membership.find({ residence: r._id, role: 'admin', status: 'active' })
+    Resident.find({ residence: r._id, role: 'admin', status: 'active' })
       .populate<{ user: { name: string } | null }>('user', 'name')
       .lean(),
-    Membership.countDocuments({ residence: r._id, status: 'pending' }),
+    Resident.countDocuments({ residence: r._id, status: 'pending' }),
     findDuplicates(r.name, { lng: r.location.coordinates[0], lat: r.location.coordinates[1] }, r._id.toString()),
   ]);
   const [lng, lat] = r.location.coordinates;
@@ -128,7 +128,7 @@ export async function getResidence(id: string) {
     },
     owner: ownerMap.get(r._id.toString()) ?? null,
     admins: admins.filter((a) => a.user).map((a) => a.user!.name),
-    memberCount: members.get(r._id.toString()) ?? 0,
+    residentCount: residents.get(r._id.toString()) ?? 0,
     reportCount: reports.get(r._id.toString()) ?? 0,
     pendingCount: pending,
     duplicates,
@@ -188,7 +188,8 @@ export async function deleteResidence(id: string, confirmName: string) {
     await Comment.deleteMany({ residence: r._id }, { session });
     await StatusHistory.deleteMany({ residence: r._id }, { session });
     await Report.deleteMany({ residence: r._id }, { session });
-    await Membership.deleteMany({ residence: r._id }, { session });
+    await Resident.deleteMany({ residence: r._id }, { session });
+    await Category.deleteMany({ residence: r._id }, { session });
     await Residence.deleteOne({ _id: r._id }, { session });
   });
 

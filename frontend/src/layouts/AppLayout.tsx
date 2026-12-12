@@ -15,7 +15,7 @@ export function AppLayout({ tabs = true }: { tabs?: boolean }) {
     <div className="page-bg relative isolate min-h-dvh">
       <PageDecor />
       <DesktopNav />
-      <div className={tabs ? 'pb-28 md:pb-14' : 'pb-32 md:pb-14'}>
+      <div className={tabs ? 'pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-14' : 'pb-8 md:pb-14'}>
         <Outlet />
       </div>
       {tabs && <MobileNav />}

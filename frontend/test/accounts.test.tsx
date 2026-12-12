@@ -36,6 +36,7 @@ const service = vi.hoisted(() => ({
   accounts: vi.fn(),
   setSuspended: vi.fn(async () => ({})),
   deleteAccount: vi.fn(async () => ({ reportsRemoved: 3 })),
+  confirmEmail: vi.fn(async () => ({})),
 }))
 
 vi.mock('../src/services', () => ({ consoleService: service }))
@@ -51,6 +52,15 @@ const open = () => renderPage(<ConsoleAccountsPage />, { at: paths.consoleAccoun
 const card = async (name: string) => (await screen.findByText(name)).closest('.card') as HTMLElement
 
 describe('accounts page', () => {
+  it('confirms an email by hand, only for accounts still waiting', async () => {
+    open()
+    expect(within(await card('Kofi Mensah')).queryByRole('button', { name: /confirm email/i })).not.toBeInTheDocument()
+    await userEvent.click(within(await card('Esi Quaye')).getByRole('button', { name: /confirm email/i }))
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm email' }))
+    expect(service.confirmEmail).toHaveBeenCalledWith('a2')
+    expect(service.accounts).toHaveBeenCalledTimes(2)
+  })
+
   it('lists every account with its residence and state', async () => {
     open()
     const kofi = await card('Kofi Mensah')

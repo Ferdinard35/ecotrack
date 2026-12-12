@@ -75,15 +75,15 @@ export async function joinWithCode(user: TestUser, code: string) {
   return res.body;
 }
 
-export async function membersOf(owner: TestUser) {
-  const res = await api().get('/api/residence/members').set(owner.auth);
+export async function residentsOf(owner: TestUser) {
+  const res = await api().get('/api/residence/residents').set(owner.auth);
   return res.body.items as { _id: string; role: string; user: { _id: string } }[];
 }
 
 export async function aCategory() {
-  const existing = await Category.findOne({ slug: 'test-waste' });
+  const existing = await Category.findOne({ slug: 'test-waste', residence: null });
   if (existing) return existing._id.toString();
-  const c = await Category.create({ name: 'Test Waste', slug: 'test-waste', description: 'For tests', icon: 'bin', isActive: true });
+  const c = await Category.create({ name: 'Test Waste', slug: 'test-waste', description: 'For tests', icon: 'bin', isActive: true, status: 'approved', residence: null });
   return c._id.toString();
 }
 

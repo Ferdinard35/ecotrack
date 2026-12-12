@@ -28,7 +28,7 @@ export default function HomePage() {
   return (
     <>
       <PageHeader>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="text-[13px] text-mint-100">{greeting()},</span>
             <h1 className="font-display text-[28px] font-extrabold tracking-tight md:text-4xl">{firstName(user.name)}</h1>
@@ -43,7 +43,7 @@ export default function HomePage() {
           <Link
             to={paths.account}
             aria-label="Your account"
-            className="btn-press rounded-full border border-sage/35 bg-white/10 p-1"
+            className="btn-press shrink-0 rounded-full border border-sage/35 bg-white/10 p-1"
           >
             <Avatar name={user.name} className="size-10 bg-gradient-to-br from-leaf-300 to-leaf-400 text-sm text-forest-900" />
           </Link>
@@ -57,9 +57,9 @@ export default function HomePage() {
         )}
       </PageHeader>
 
-      <Container className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
+      <Container className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
         <section className="flex flex-col gap-3">
-          <div className="flex items-baseline justify-between">
+          <div className="flex items-baseline justify-between gap-3">
             <h2 className="font-display text-[19px] font-bold text-forest-800">Most upvoted</h2>
             <Link to={paths.explore} className="text-[13px] font-bold text-forest-650 hover:underline">
               See all

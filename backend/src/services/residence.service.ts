@@ -1,7 +1,7 @@
 import { trusted, Types, type ClientSession } from 'mongoose';
 import { withTransaction } from '../config/db';
 import { RESIDENCE_LIMITS, type ResidenceRole } from '../constants';
-import { Membership, Residence, User, generateInviteCode, nameKeyOf, slugify } from '../models';
+import { Category, Resident, Residence, User, generateInviteCode, nameKeyOf, slugify } from '../models';
 import { HttpError, forbidden, notFound } from '../utils/HttpError';
 import { escapeRegex } from '../utils/validate';
 import { residenceSummary, sessionFor, type AuthUser } from './auth.service';
@@ -40,9 +40,9 @@ function levenshtein(a: string, b: string): number {
 }
 
 // active members per residence
-export async function memberCounts(ids: Types.ObjectId[]): Promise<Map<string, number>> {
+export async function residentCounts(ids: Types.ObjectId[]): Promise<Map<string, number>> {
   if (ids.length === 0) return new Map();
-  const rows = await Membership.aggregate<{ _id: Types.ObjectId; count: number }>([
+  const rows = await Resident.aggregate<{ _id: Types.ObjectId; count: number }>([
     { $match: { residence: { $in: ids }, status: 'active' } },
     { $group: { _id: '$residence', count: { $sum: 1 } } },
   ]);
@@ -69,12 +69,12 @@ export async function nearby(point: Coords) {
     },
     { $limit: 20 },
   ]);
-  const counts = await memberCounts(rows.map((r) => r._id));
+  const counts = await residentCounts(rows.map((r) => r._id));
   return rows.map((r) => ({
     ...publicResidence(r),
     distanceMeters: Math.round(r.distance),
     inside: r.distance <= r.radiusMeters,
-    memberCount: counts.get(r._id.toString()) ?? 0,
+    residentCount: counts.get(r._id.toString()) ?? 0,
   }));
 }
 
@@ -83,8 +83,8 @@ export async function search(q: string) {
     .sort({ verified: -1, name: 1 })
     .limit(20)
     .lean();
-  const counts = await memberCounts(rows.map((r) => r._id));
-  return rows.map((r) => ({ ...publicResidence(r), memberCount: counts.get(r._id.toString()) ?? 0 }));
+  const counts = await residentCounts(rows.map((r) => r._id));
+  return rows.map((r) => ({ ...publicResidence(r), residentCount: counts.get(r._id.toString()) ?? 0 }));
 }
 
 // anything within 200 m, or a name that matches once case and spaces are ignored (a typo or two allowed)
@@ -124,15 +124,15 @@ export async function findDuplicates(name: string, point?: Coords, excludeId?: s
   }
 
   // $in inside an aggregation doesn't cast strings
-  const counts = await memberCounts([...found.keys()].map((id) => new Types.ObjectId(id)));
-  return [...found.entries()].map(([id, d]) => ({ ...d.residence, reasons: d.reasons, memberCount: counts.get(id) ?? 0 }));
+  const counts = await residentCounts([...found.keys()].map((id) => new Types.ObjectId(id)));
+  return [...found.entries()].map(([id, d]) => ({ ...d.residence, reasons: d.reasons, residentCount: counts.get(id) ?? 0 }));
 }
 
 export async function previewInvite(code: string) {
   const r = await Residence.findOne({ inviteCode: code.toUpperCase() }).lean();
   if (!r) throw new HttpError(404, 'This invite link is not valid. It may have been replaced by a new one.');
-  const counts = await memberCounts([r._id]);
-  return { ...residenceSummary(r), memberCount: counts.get(r._id.toString()) ?? 0 };
+  const counts = await residentCounts([r._id]);
+  return { ...residenceSummary(r), residentCount: counts.get(r._id.toString()) ?? 0 };
 }
 
 // joining
@@ -145,20 +145,20 @@ function assertCanJoin(user: AuthUser) {
 }
 
 async function assertNoActiveMembership(userId: string, session?: ClientSession) {
-  const active = await Membership.findOne({ user: userId, status: 'active' })
+  const active = await Resident.findOne({ user: userId, status: 'active' })
     .session(session ?? null)
     .populate<{ residence: { name: string } | null }>('residence', 'name')
     .lean();
   if (active) {
-    throw new HttpError(409, `You're already a member of ${active.residence?.name ?? 'a residence'}. Leave it first.`);
+    throw new HttpError(409, `You already live in ${active.residence?.name ?? 'a residence'}. Leave it first.`);
   }
 }
 
 // reuses the old membership row if there is one
 async function activate(userId: string, residenceId: Types.ObjectId | string, role: ResidenceRole, session: ClientSession) {
   // drop any other pending request
-  await Membership.deleteMany({ user: userId, status: 'pending', residence: trusted({ $ne: residenceId }) }, { session });
-  await Membership.updateOne(
+  await Resident.deleteMany({ user: userId, status: 'pending', residence: trusted({ $ne: residenceId }) }, { session });
+  await Resident.updateOne(
     { user: userId, residence: residenceId },
     { $set: { role, status: 'active', joinedAt: new Date() } },
     { upsert: true, session },
@@ -244,7 +244,7 @@ export async function requestToJoin(residenceId: string, point: Coords | undefin
   if (!residence) throw notFound('Residence');
   await assertNoActiveMembership(user.id);
 
-  const previous = await Membership.findOne({ user: user.id, residence: residenceId }).lean();
+  const previous = await Resident.findOne({ user: user.id, residence: residenceId }).lean();
   const [lng, lat] = residence.location.coordinates;
   const inside = point ? distanceMeters(point, { lng, lat }) <= residence.radiusMeters : false;
   // removed people need approval again
@@ -256,8 +256,8 @@ export async function requestToJoin(residenceId: string, point: Coords | undefin
       await activate(user.id, residence._id, 'resident', session);
     } else {
       // one pending request at a time
-      await Membership.deleteMany({ user: user.id, status: 'pending', residence: trusted({ $ne: residence._id }) }, { session });
-      await Membership.updateOne(
+      await Resident.deleteMany({ user: user.id, status: 'pending', residence: trusted({ $ne: residence._id }) }, { session });
+      await Resident.updateOne(
         { user: user.id, residence: residence._id },
         { $set: { role: 'resident', status: 'pending' } },
         { upsert: true, session },
@@ -268,20 +268,32 @@ export async function requestToJoin(residenceId: string, point: Coords | undefin
 }
 
 export async function cancelRequest(user: AuthUser) {
-  const { deletedCount } = await Membership.deleteMany({ user: user.id, status: 'pending' });
+  const { deletedCount } = await Resident.deleteMany({ user: user.id, status: 'pending' });
   if (deletedCount === 0) throw new HttpError(404, 'You have no join request waiting');
   return sessionFor(user.id);
 }
 
-// owner has to transfer first. their reports stay
+// owner has to transfer first (or close it if they live there alone). their reports stay
 export async function leave(user: AuthUser) {
   const m = user.membership;
   if (!m) throw new HttpError(409, 'You are not in a residence');
   if (m.role === 'owner') {
-    throw new HttpError(409, 'Transfer ownership to another member before leaving your residence');
+    const others = await Resident.countDocuments({ residence: m.residenceId, status: 'active', _id: trusted({ $ne: m.id }) });
+    throw others > 0
+      ? new HttpError(409, 'Make another resident the owner before leaving your residence', { code: 'TRANSFER_FIRST' })
+      : new HttpError(409, "You're the only resident, so leaving means closing the residence", { code: 'ONLY_RESIDENT' });
   }
-  await Membership.updateOne({ _id: m.id, status: 'active' }, { $set: { status: 'left' } });
+  await Resident.updateOne({ _id: m.id, status: 'active' }, { $set: { status: 'left' } });
   return sessionFor(user.id);
+}
+
+// the owner can close their residence only when nobody else lives there.
+// the deletion itself is the same one the platform account uses
+export async function assertCanClose(member: Member) {
+  const others = await Resident.countDocuments({ residence: member.residenceId, status: 'active', _id: trusted({ $ne: member.id }) });
+  if (others > 0) {
+    throw new HttpError(409, `${others} other resident(s) still live here. Make one of them the owner instead.`, { code: 'TRANSFER_FIRST' });
+  }
 }
 
 // managing the current residence
@@ -291,15 +303,17 @@ type Member = NonNullable<AuthUser['membership']>;
 export async function getCurrent(member: Member) {
   const r = await Residence.findById(member.residenceId).lean();
   if (!r) throw notFound('Residence');
-  const [counts, pending] = await Promise.all([
-    memberCounts([r._id]),
-    member.role === 'resident' ? Promise.resolve(0) : Membership.countDocuments({ residence: r._id, status: 'pending' }),
+  const [counts, pending, pendingCategories] = await Promise.all([
+    residentCounts([r._id]),
+    member.role === 'resident' ? Promise.resolve(0) : Resident.countDocuments({ residence: r._id, status: 'pending' }),
+    member.role === 'owner' ? Category.countDocuments({ residence: r._id, status: 'pending' }) : Promise.resolve(0),
   ]);
   return {
     residence: { ...publicResidence(r), ...residenceSummary(r, member.role) },
     role: member.role,
-    memberCount: counts.get(r._id.toString()) ?? 0,
+    residentCount: counts.get(r._id.toString()) ?? 0,
     pendingCount: pending,
+    pendingCategoryCount: pendingCategories,
   };
 }
 
@@ -336,8 +350,8 @@ export async function regenerateInvite(member: Member) {
   throw new HttpError(500, 'Could not create a new invite link, please try again');
 }
 
-export async function listMembers(member: Member) {
-  const rows = await Membership.find({ residence: member.residenceId, status: 'active' })
+export async function listResidents(member: Member) {
+  const rows = await Resident.find({ residence: member.residenceId, status: 'active' })
     .populate<{ user: { _id: Types.ObjectId; name: string; email: string } | null }>('user', 'name email')
     .lean();
   const order = { owner: 0, admin: 1, resident: 2 } as const;
@@ -353,7 +367,7 @@ export async function listMembers(member: Member) {
 }
 
 export async function listRequests(member: Member) {
-  const rows = await Membership.find({ residence: member.residenceId, status: 'pending' })
+  const rows = await Resident.find({ residence: member.residenceId, status: 'pending' })
     .sort({ updatedAt: 1 })
     .populate<{ user: { _id: Types.ObjectId; name: string; email: string } | null }>('user', 'name email')
     .lean();
@@ -367,15 +381,15 @@ export async function listRequests(member: Member) {
 }
 
 async function findInResidence(member: Member, membershipId: string, status: 'active' | 'pending') {
-  const target = await Membership.findOne({ _id: membershipId, residence: member.residenceId, status });
-  if (!target) throw notFound(status === 'pending' ? 'Join request' : 'Member');
+  const target = await Resident.findOne({ _id: membershipId, residence: member.residenceId, status });
+  if (!target) throw notFound(status === 'pending' ? 'Join request' : 'Resident');
   return target;
 }
 
 export async function approveRequest(member: Member, membershipId: string) {
   const target = await findInResidence(member, membershipId, 'pending');
   await withTransaction(async (session) => {
-    const busy = await Membership.exists({ user: target.user, status: 'active' }).session(session);
+    const busy = await Resident.exists({ user: target.user, status: 'active' }).session(session);
     if (busy) throw new HttpError(409, 'This person has already joined another residence');
     await activate(target.user.toString(), member.residenceId, 'resident', session);
   });
@@ -394,7 +408,7 @@ export async function setRole(member: Member, membershipId: string, role: 'admin
 }
 
 // owner can remove anyone but themselves, admins only residents
-export async function removeMember(member: Member, membershipId: string) {
+export async function removeResident(member: Member, membershipId: string) {
   const target = await findInResidence(member, membershipId, 'active');
   if (target._id.toString() === member.id) throw new HttpError(409, 'Use "Leave residence" to remove yourself');
   if (target.role === 'owner') throw forbidden('The owner cannot be removed');

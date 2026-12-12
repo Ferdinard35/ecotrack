@@ -2,7 +2,7 @@
 import { trusted, type Types } from 'mongoose';
 import { deleteImage } from '../config/cloudinary';
 import { withTransaction } from '../config/db';
-import { Comment, EmailCode, Membership, Report, StatusHistory, User, Vote } from '../models';
+import { Comment, EmailCode, Resident, Report, StatusHistory, User, Vote } from '../models';
 import { HttpError, notFound } from '../utils/HttpError';
 import { escapeRegex, paginate } from '../utils/validate';
 import { handOverOwnership } from './ownership';
@@ -31,7 +31,7 @@ export async function listAccounts(query: { q?: string; filter: AccountFilter; p
   ]);
   const ids = rows.map((u) => u._id);
   const [memberships, reports] = await Promise.all([
-    Membership.find({ user: trusted({ $in: ids }), status: 'active' })
+    Resident.find({ user: trusted({ $in: ids }), status: 'active' })
       .select('user role residence')
       .populate<{ residence: { _id: Types.ObjectId; name: string } | null }>('residence', 'name')
       .lean(),
@@ -76,7 +76,19 @@ export async function setSuspended(id: string, suspended: boolean) {
   return { _id: user._id.toString(), suspended, suspendedAt: user.suspendedAt };
 }
 
-// deletes the person and their stuff. their residence goes to the next member first
+// for when the code never arrives (wrong address, spam folder): the platform account vouches for the email
+export async function confirmEmail(id: string) {
+  const user = await findManageable(id);
+  if (user.emailVerified) throw new HttpError(409, 'This email is already confirmed');
+  await withTransaction(async (session) => {
+    user.emailVerified = true;
+    await user.save({ session });
+    await EmailCode.deleteMany({ user: user._id }, { session });
+  });
+  return { _id: user._id.toString(), emailVerified: true };
+}
+
+// deletes the person and their stuff. their residence goes to the next resident first
 export async function deleteAccount(id: string, confirmEmail: string) {
   const user = await findManageable(id);
   if (confirmEmail.trim().toLowerCase() !== user.email) {
@@ -105,13 +117,13 @@ export async function deleteAccount(id: string, confirmEmail: string) {
       for (const c of comments) await Report.updateOne({ _id: c.report }, { $inc: { commentCount: -1 } }, { session });
       await Comment.deleteMany({ author: user._id }, { session });
 
-      await Membership.deleteMany({ user: user._id }, { session });
+      await Resident.deleteMany({ user: user._id }, { session });
       await EmailCode.deleteMany({ user: user._id }, { session });
       await User.deleteOne({ _id: user._id }, { session });
     });
   } catch (err) {
     if (err instanceof HttpError && err.status === 409) {
-      throw new HttpError(409, "They're the only member of their residence. Delete that residence first, then the account.");
+      throw new HttpError(409, "They're the only resident of their residence. Delete that residence first, then the account.");
     }
     throw err;
   }

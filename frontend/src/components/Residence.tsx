@@ -23,15 +23,19 @@ export function VerifiedBadge({ light = false, className = '' }: { light?: boole
 }
 
 const ROLE_STYLE: Record<ResidenceRole, string> = {
-  owner: 'bg-gold text-forest-900',
-  admin: 'bg-teal text-forest-900',
-  resident: 'bg-mint-100 text-forest-800',
+  owner: 'bg-gold/20 text-forest-900 ring-1 ring-inset ring-gold/60',
+  admin: 'bg-teal/15 text-forest-900 ring-1 ring-inset ring-teal/50',
+  resident: 'bg-mint-100 text-forest-800 ring-1 ring-inset ring-forest-800/10',
 }
+const ROLE_DOT: Record<ResidenceRole, string> = { owner: 'bg-gold', admin: 'bg-teal', resident: 'bg-forest-650' }
 const ROLE_LABEL: Record<ResidenceRole, string> = { owner: 'Owner', admin: 'Admin', resident: 'Resident' }
 
 export function RoleBadge({ role, className = '' }: { role: ResidenceRole; className?: string }) {
   return (
-    <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[11px] font-bold ${ROLE_STYLE[role]} ${className}`}>
+    <span
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] leading-[18px] font-bold ${ROLE_STYLE[role]} ${className}`}
+    >
+      <span aria-hidden className={`size-1.5 rounded-full ${ROLE_DOT[role]}`} />
       {ROLE_LABEL[role]}
     </span>
   )
@@ -62,7 +66,7 @@ function distanceText(m: number) {
 
 export function ResidenceRow({ residence, action }: { residence: ResidenceListItem; action?: ReactNode }) {
   const details = [
-    plural(residence.memberCount, 'member'),
+    plural(residence.residentCount, 'resident'),
     residence.distanceMeters !== undefined ? distanceText(residence.distanceMeters) : null,
   ].filter(Boolean)
   return (

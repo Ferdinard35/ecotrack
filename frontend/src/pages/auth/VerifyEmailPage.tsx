@@ -134,6 +134,9 @@ export default function VerifyEmailPage() {
         <Button variant="outline" onClick={resend} disabled={wait > 0 || !email.trim()}>
           {wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
         </Button>
+        <p className="rounded-2xl bg-mint-50 px-4 py-3 text-[13px] leading-relaxed text-muted">
+          No code? Look in Spam or Promotions, and check the address is spelled right. A mistyped address never gets it.
+        </p>
       </form>
 
       <div className="flex-1" />

@@ -1,18 +1,22 @@
 import { Types, trusted } from 'mongoose';
 import { OPEN_STATUSES, REPORT_STATUSES, type ReportStatus } from '../constants';
-import { Category, Membership, Report } from '../models';
+import { Category, Resident, Report } from '../models';
+import { listForResidence, pendingIds } from './category.service';
 import type { Member } from './report.service';
 
 // per status / category for this residence
+// reports under a category that's still waiting for approval aren't counted yet
 export async function residenceStats(user: Member) {
   const residence = new Types.ObjectId(user.membership.residenceId);
+  const hidden = await pendingIds(residence);
+  const match = { residence, category: { $nin: hidden } };
   const [statusCounts, categoryCounts, categories] = await Promise.all([
     Report.aggregate<{ _id: ReportStatus; count: number }>([
-      { $match: { residence } },
+      { $match: match },
       { $group: { _id: '$status', count: { $sum: 1 } } },
     ]),
     Report.aggregate<{ _id: unknown; count: number; open: number }>([
-      { $match: { residence } },
+      { $match: match },
       {
         $group: {
           _id: '$category',
@@ -21,7 +25,7 @@ export async function residenceStats(user: Member) {
         },
       },
     ]),
-    Category.find().select('name slug icon').lean(),
+    listForResidence(residence),
   ]);
 
   const byStatus = Object.fromEntries(REPORT_STATUSES.map((s) => [s, 0])) as Record<ReportStatus, number>;
@@ -56,11 +60,13 @@ export async function categoryUsage() {
 
 export async function residenceAdminStats(user: Member) {
   const residence = user.membership.residenceId;
-  const [members, admins, pendingRequests, awaitingReview] = await Promise.all([
-    Membership.countDocuments({ residence, status: 'active' }),
-    Membership.countDocuments({ residence, status: 'active', role: trusted({ $in: ['owner', 'admin'] }) }),
-    Membership.countDocuments({ residence, status: 'pending' }),
-    Report.countDocuments({ residence, status: 'pending' }),
+  const hidden = await pendingIds(residence);
+  const [residents, admins, pendingRequests, awaitingReview, pendingCategories] = await Promise.all([
+    Resident.countDocuments({ residence, status: 'active' }),
+    Resident.countDocuments({ residence, status: 'active', role: trusted({ $in: ['owner', 'admin'] }) }),
+    Resident.countDocuments({ residence, status: 'pending' }),
+    Report.countDocuments({ residence, status: 'pending', category: trusted({ $nin: hidden }) }),
+    Category.countDocuments({ residence, status: 'pending' }),
   ]);
-  return { members, admins, pendingRequests, awaitingReview };
+  return { residents, admins, pendingRequests, awaitingReview, pendingCategories };
 }

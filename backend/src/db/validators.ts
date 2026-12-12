@@ -2,8 +2,9 @@
 // (even ones written outside the API). keep in sync with src/models.
 
 import {
+  CATEGORY_STATUSES,
   LIMITS,
-  MEMBERSHIP_STATUSES,
+  RESIDENT_STATUSES,
   REPORT_STATUSES,
   RESIDENCE_LIMITS,
   RESIDENCE_ROLES,
@@ -72,14 +73,14 @@ export const validators: Record<string, object> = {
     },
   },
 
-  memberships: {
+  residents: {
     bsonType: 'object',
     required: ['user', 'residence', 'role', 'status'],
     properties: {
       user: objectId,
       residence: objectId,
       role: { enum: [...RESIDENCE_ROLES] },
-      status: { enum: [...MEMBERSHIP_STATUSES] },
+      status: { enum: [...RESIDENT_STATUSES] },
       joinedAt: { bsonType: ['date', 'null'] },
       ...timestamps,
     },
@@ -87,13 +88,16 @@ export const validators: Record<string, object> = {
 
   categories: {
     bsonType: 'object',
-    required: ['name', 'slug', 'isActive'],
+    required: ['name', 'slug', 'isActive', 'status'],
     properties: {
       name: text(2, 60),
       slug: { bsonType: 'string', pattern: '^[a-z0-9-]+$' },
       description: text(0, 300),
       icon: { bsonType: 'string', pattern: '^[a-z0-9-]+$', maxLength: 40 },
       isActive: { bsonType: 'bool' },
+      residence: { bsonType: ['objectId', 'null'] },
+      status: { enum: [...CATEGORY_STATUSES] },
+      createdBy: { bsonType: ['objectId', 'null'] },
       ...timestamps,
     },
   },

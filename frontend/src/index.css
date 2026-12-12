@@ -24,6 +24,7 @@
   --color-gold: #f2b73c;
   --color-gold-soft: #f7cc63;
   --color-teal: #2ba89a;
+  --color-brand: #00a388;
   --color-ember: #f08a4b;
   --color-danger: #a3321f;
   --color-danger-soft: #f3d9d2;
@@ -65,11 +66,17 @@
 }
 
 @layer base {
+  /* green behind the page so the bounce at the top and bottom of a phone isn't white */
   html {
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    background-color: var(--color-forest-800);
+    overflow-x: clip;
   }
   body {
     @apply min-h-dvh bg-paper font-sans text-ink antialiased;
+    overflow-x: clip;
   }
   ::placeholder {
     color: #5e695f;
@@ -125,6 +132,16 @@
   }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+}
+
+/* under 16px, iPhones zoom in when you tap a field and stay zoomed.
+   Left outside the layers so it beats text-sm on phones. */
+@media (max-width: 767px) {
+  input:not([type="file"]):not([inputmode="numeric"]),
+  textarea,
+  select {
+    font-size: 16px;
   }
 }
 

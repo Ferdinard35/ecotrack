@@ -2,6 +2,8 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { RESIDENCE_LIMITS } from '../constants';
 import { currentMember, currentUser } from '../middleware/auth';
+import { sessionFor } from '../services/auth.service';
+import { deleteResidence } from '../services/console.service';
 import * as residences from '../services/residence.service';
 import { assertObjectId, parse } from '../utils/validate';
 
@@ -25,6 +27,7 @@ const joinSchema = z.object({ lng: lng.optional(), lat: lat.optional() });
 const updateSchema = z.object({ name: name.optional(), description: description.optional(), radiusMeters: radius.optional() });
 const roleSchema = z.object({ role: z.enum(['admin', 'resident']) });
 const transferSchema = z.object({ membershipId: z.string() });
+const closeSchema = z.object({ confirmName: z.string().trim().min(1, 'Type the residence name to confirm') });
 
 // finding and joining
 
@@ -87,8 +90,8 @@ export async function regenerateInvite(req: Request, res: Response) {
   res.json(await residences.regenerateInvite(currentMember(req).membership));
 }
 
-export async function listMembers(req: Request, res: Response) {
-  res.json({ items: await residences.listMembers(currentMember(req).membership) });
+export async function listResidents(req: Request, res: Response) {
+  res.json({ items: await residences.listResidents(currentMember(req).membership) });
 }
 
 export async function listRequests(req: Request, res: Response) {
@@ -113,8 +116,8 @@ export async function setRole(req: Request, res: Response) {
   res.status(204).end();
 }
 
-export async function removeMember(req: Request, res: Response) {
-  await residences.removeMember(currentMember(req).membership, membershipId(req));
+export async function removeResident(req: Request, res: Response) {
+  await residences.removeResident(currentMember(req).membership, membershipId(req));
   res.status(204).end();
 }
 
@@ -122,4 +125,13 @@ export async function transferOwnership(req: Request, res: Response) {
   const { membershipId: target } = parse(transferSchema, req.body);
   await residences.transferOwnership(currentMember(req).membership, assertObjectId(target, 'membership id'));
   res.status(204).end();
+}
+
+// owner living there alone: leave and delete the residence with everything in it
+export async function closeResidence(req: Request, res: Response) {
+  const user = currentMember(req);
+  const { confirmName } = parse(closeSchema, req.body);
+  await residences.assertCanClose(user.membership);
+  await deleteResidence(user.membership.residenceId, confirmName);
+  res.json(await sessionFor(user.id));
 }

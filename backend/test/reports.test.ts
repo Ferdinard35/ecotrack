@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { api, createResidence, fileReport, joinWithCode, membersOf, signUp, type TestUser } from './helpers';
+import { api, createResidence, fileReport, joinWithCode, residentsOf, signUp, type TestUser } from './helpers';
 
 let owner: TestUser;
 let resident: TestUser;
@@ -80,7 +80,7 @@ describe('reports', () => {
     expect((await api().delete(`/api/reports/${report._id}`).set(resident.auth)).status).toBe(409);
   });
 
-  it('members can comment, outsiders cannot', async () => {
+  it('residents can comment, outsiders cannot', async () => {
     const report = await fileReport(resident, 'Gutter full of plastic bottles');
     const add = await api().post(`/api/reports/${report._id}/comments`).set(neighbour.auth).send({ body: 'Saw this too this morning.' });
     expect(add.status, JSON.stringify(add.body)).toBe(201);
@@ -90,8 +90,8 @@ describe('reports', () => {
     expect(list.body.items).toHaveLength(1);
   });
 
-  it('members list includes everyone who joined', async () => {
-    const members = await membersOf(owner);
+  it('residents list includes everyone who joined', async () => {
+    const members = await residentsOf(owner);
     expect(members.map((m) => m.role).sort()).toEqual(['owner', 'resident', 'resident']);
   });
 });

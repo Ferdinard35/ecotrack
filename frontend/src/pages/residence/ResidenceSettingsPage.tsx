@@ -14,13 +14,15 @@ import { getErrorMessage, getFieldErrors } from '../../lib/api'
 import { initials, plural, timeAgo } from '../../lib/format'
 import { paths } from '../../routes/paths'
 import { currentResidenceService } from '../../services'
-import type { CurrentResidence, ResidenceMember } from '../../types'
+import type { CurrentResidence, Resident } from '../../types'
+import { CategoriesTab } from './CategoriesTab'
 
-type Tab = 'general' | 'members' | 'requests'
-const TABS: { value: Tab; label: string }[] = [
+type Tab = 'general' | 'residents' | 'requests' | 'categories'
+const TABS: { value: Tab; label: string; ownerOnly?: boolean }[] = [
   { value: 'general', label: 'General' },
-  { value: 'members', label: 'Members' },
+  { value: 'residents', label: 'Residents' },
   { value: 'requests', label: 'Requests' },
+  { value: 'categories', label: 'Categories', ownerOnly: true },
 ]
 
 function Avatar({ name }: { name: string }) {
@@ -142,24 +144,24 @@ function GeneralTab({ current, onSaved }: { current: CurrentResidence; onSaved: 
 }
 
 
-type MemberAction = { kind: 'remove' | 'transfer'; member: ResidenceMember }
+type ResidentAction = { kind: 'remove' | 'transfer'; resident: Resident }
 
-function MembersTab({ onChanged }: { onChanged: () => void }) {
+function ResidentsTab({ onChanged }: { onChanged: () => void }) {
   const { user, isOwner, refresh } = useAuth()
   const notify = useToast()
-  const members = useFetch(() => currentResidenceService.members(), [])
+  const residents = useFetch(() => currentResidenceService.residents(), [])
   const [busyId, setBusyId] = useState<string | null>(null)
   const [rowError, setRowError] = useState<string | null>(null)
-  const [action, setAction] = useState<MemberAction | null>(null)
+  const [action, setAction] = useState<ResidentAction | null>(null)
   const [actionBusy, setActionBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  async function setRole(m: ResidenceMember, role: 'admin' | 'resident') {
+  async function setRole(m: Resident, role: 'admin' | 'resident') {
     setBusyId(m._id)
     setRowError(null)
     try {
       await currentResidenceService.setRole(m._id, role)
-      members.setData((list) => list?.map((x) => (x._id === m._id ? { ...x, role } : x)) ?? null)
+      residents.setData((list) => list?.map((x) => (x._id === m._id ? { ...x, role } : x)) ?? null)
       notify(role === 'admin' ? `${m.user.name} is now an admin` : `${m.user.name} is now a resident`)
     } catch (err) {
       setRowError(getErrorMessage(err))
@@ -174,16 +176,16 @@ function MembersTab({ onChanged }: { onChanged: () => void }) {
     setActionError(null)
     try {
       if (action.kind === 'remove') {
-        await currentResidenceService.remove(action.member._id)
-        members.setData((list) => list?.filter((x) => x._id !== action.member._id) ?? null)
-        notify(`${action.member.user.name} was removed`)
+        await currentResidenceService.remove(action.resident._id)
+        residents.setData((list) => list?.filter((x) => x._id !== action.resident._id) ?? null)
+        notify(`${action.resident.user.name} was removed`)
         onChanged()
       } else {
-        await currentResidenceService.transfer(action.member._id)
-        notify(`${action.member.user.name} is now the owner`)
+        await currentResidenceService.transfer(action.resident._id)
+        notify(`${action.resident.user.name} is now the owner`)
         // we're an admin now, reload
         await refresh()
-        members.reload()
+        residents.reload()
       }
       setAction(null)
     } catch (err) {
@@ -193,9 +195,9 @@ function MembersTab({ onChanged }: { onChanged: () => void }) {
     }
   }
 
-  if (members.loading) return <SkeletonList count={4} height="h-16" />
-  if (members.error) return <ErrorNotice message={members.error} onRetry={members.reload} />
-  const list = members.data ?? []
+  if (residents.loading) return <SkeletonList count={4} height="h-16" />
+  if (residents.error) return <ErrorNotice message={residents.error} onRetry={residents.reload} />
+  const list = residents.data ?? []
 
   return (
     <>
@@ -237,12 +239,12 @@ function MembersTab({ onChanged }: { onChanged: () => void }) {
                     </Button>
                   )}
                   {isOwner && (
-                    <Button size="sm" variant="soft" className="h-9" onClick={() => setAction({ kind: 'transfer', member: m })}>
+                    <Button size="sm" variant="soft" className="h-9" onClick={() => setAction({ kind: 'transfer', resident: m })}>
                       Make owner
                     </Button>
                   )}
                   {canRemove && (
-                    <Button size="sm" variant="danger-outline" className="h-9" onClick={() => setAction({ kind: 'remove', member: m })}>
+                    <Button size="sm" variant="danger-outline" className="h-9" onClick={() => setAction({ kind: 'remove', resident: m })}>
                       Remove
                     </Button>
                   )}
@@ -255,9 +257,9 @@ function MembersTab({ onChanged }: { onChanged: () => void }) {
 
       <ConfirmSheet
         open={action?.kind === 'remove'}
-        title={`Remove ${action?.member.user.name ?? 'member'}?`}
+        title={`Remove ${action?.resident.user.name ?? 'resident'}?`}
         message="They lose access to this residence straight away. Their past reports and comments stay."
-        confirmLabel="Remove member"
+        confirmLabel="Remove resident"
         busy={actionBusy}
         error={actionError}
         onConfirm={confirmAction}
@@ -268,7 +270,7 @@ function MembersTab({ onChanged }: { onChanged: () => void }) {
       />
       <ConfirmSheet
         open={action?.kind === 'transfer'}
-        title={`Make ${action?.member.user.name ?? 'them'} the owner?`}
+        title={`Make ${action?.resident.user.name ?? 'them'} the owner?`}
         message="There's only one owner. You'll become an admin and they'll control the residence, including your role."
         confirmLabel="Transfer ownership"
         tone="neutral"
@@ -352,12 +354,20 @@ function RequestsTab({ onChanged }: { onChanged: (approved: boolean) => void }) 
 
 export default function ResidenceSettingsPage() {
   const [params, setParams] = useSearchParams()
-  const tab = (TABS.find((t) => t.value === params.get('tab'))?.value ?? 'general') as Tab
+  const { isOwner } = useAuth()
+  const tabs = TABS.filter((t) => isOwner || !t.ownerOnly)
+  const tab = (tabs.find((t) => t.value === params.get('tab'))?.value ?? 'general') as Tab
   const current = useFetch(() => currentResidenceService.get(), [])
-  const [counts, setCounts] = useState<{ members: number; pending: number } | null>(null)
+  const [counts, setCounts] = useState<{ residents: number; pending: number; categories: number } | null>(null)
 
   useEffect(() => {
-    if (current.data) setCounts({ members: current.data.memberCount, pending: current.data.pendingCount })
+    if (current.data) {
+      setCounts({
+        residents: current.data.residentCount,
+        pending: current.data.pendingCount,
+        categories: current.data.pendingCategoryCount ?? 0,
+      })
+    }
   }, [current.data])
 
   function selectTab(value: Tab) {
@@ -379,24 +389,31 @@ export default function ResidenceSettingsPage() {
         {r && (
           <div className="flex flex-wrap items-center gap-2 text-[13px] text-mint-100">
             {r.verified && <VerifiedBadge light />}
-            {counts && <span>{plural(counts.members, 'member')}</span>}
+            {counts && <span>{plural(counts.residents, 'resident')}</span>}
           </div>
         )}
-        <div role="tablist" aria-label="Settings sections" className="grid grid-cols-3 gap-1 rounded-2xl bg-white/10 p-1">
-          {TABS.map((t) => (
+        <div
+          role="tablist"
+          aria-label="Settings sections"
+          className={`grid gap-1 rounded-2xl bg-white/10 p-1 ${tabs.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}
+        >
+          {tabs.map((t) => (
             <button
               key={t.value}
               type="button"
               role="tab"
               aria-selected={tab === t.value}
               onClick={() => selectTab(t.value)}
-              className={`btn-press flex h-10 items-center justify-center gap-1.5 rounded-xl text-sm font-bold ${
+              className={`btn-press flex h-10 min-w-0 items-center justify-center gap-1 rounded-xl px-1 text-[13px] font-bold sm:text-sm ${
                 tab === t.value ? 'bg-white text-forest-800' : 'text-mint-100'
               }`}
             >
-              {t.label}
+              <span className="truncate">{t.label}</span>
               {t.value === 'requests' && counts && counts.pending > 0 && (
                 <span className="rounded-full bg-gold px-1.5 text-[11px] text-forest-900">{counts.pending}</span>
+              )}
+              {t.value === 'categories' && counts && counts.categories > 0 && (
+                <span className="rounded-full bg-gold px-1.5 text-[11px] text-forest-900">{counts.categories}</span>
               )}
             </button>
           ))}
@@ -410,12 +427,14 @@ export default function ResidenceSettingsPage() {
           <ErrorNotice message={current.error ?? 'Could not load your residence.'} onRetry={current.reload} />
         ) : tab === 'general' ? (
           <GeneralTab current={current.data} onSaved={(c) => current.setData(c)} />
-        ) : tab === 'members' ? (
-          <MembersTab onChanged={() => setCounts((c) => c && { ...c, members: c.members - 1 })} />
+        ) : tab === 'residents' ? (
+          <ResidentsTab onChanged={() => setCounts((c) => c && { ...c, residents: c.residents - 1 })} />
+        ) : tab === 'categories' ? (
+          <CategoriesTab onPendingChange={(n) => setCounts((c) => c && { ...c, categories: n })} />
         ) : (
           <RequestsTab
             onChanged={(approved) =>
-              setCounts((c) => c && { members: c.members + (approved ? 1 : 0), pending: Math.max(0, c.pending - 1) })
+              setCounts((c) => c && { ...c, residents: c.residents + (approved ? 1 : 0), pending: Math.max(0, c.pending - 1) })
             }
           />
         )}

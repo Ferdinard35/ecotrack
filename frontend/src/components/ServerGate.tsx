@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { env } from '../config/env'
 import { Button, Spinner } from './Button'
-import { Icon } from './Icon'
+import { LogoBadge } from './Logo'
 
 // free Render sleeps, so check it's up before loading and show a wait screen if not
 const SHOW_AFTER_MS = 1200
@@ -55,9 +55,7 @@ export function ServerGate({ children }: { children: ReactNode }) {
   return (
     <main className="page-bg flex min-h-dvh items-center justify-center px-4">
       <div role="status" aria-live="polite" className="card flex w-full max-w-sm flex-col items-center gap-4 p-8 text-center">
-        <span className="flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-leaf-300 to-leaf-400 text-forest-900">
-          <Icon name="leaf" size={28} />
-        </span>
+        <LogoBadge className="size-14" />
         {state === 'waking' ? (
           <>
             <h1 className="font-display text-2xl font-extrabold tracking-tight text-forest-800">Waking up {env.appName}</h1>

@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { Loading } from '../components/States'
 import { useAuth } from '../hooks'
+import { introStorage } from '../lib/introStorage'
 import { paths } from './paths'
 
 function FullScreenLoading() {
@@ -17,8 +18,8 @@ export function ProtectedRoute() {
 
   if (initializing) return <FullScreenLoading />
   if (!user) {
-    // intro for the home page, login for deep links
-    const to = location.pathname === paths.home ? paths.welcome : paths.login
+    // the intro on a first visit to the home page, otherwise log in
+    const to = location.pathname === paths.home && !introStorage.seen() ? paths.welcome : paths.login
     return <Navigate to={to} replace state={{ from: location }} />
   }
   return <Outlet />

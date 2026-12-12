@@ -2,8 +2,8 @@
 
 import { trusted, type Types } from 'mongoose';
 import { withTransaction } from '../config/db';
-import { Comment, Membership, Report, Vote } from '../models';
-import type { Member } from './report.service';
+import { Comment, Resident, Report, Vote } from '../models';
+import { assertOpenForActivity, assertReportVisible, type Member } from './report.service';
 import { HttpError, forbidden, notFound } from '../utils/HttpError';
 import { paginate } from '../utils/validate';
 
@@ -11,8 +11,9 @@ const isDuplicateKey = (err: unknown) => (err as { code?: number })?.code === 11
 const AUTHOR = { path: 'author', select: 'name' };
 const isAdminOf = (user: Member) => user.membership.role === 'owner' || user.membership.role === 'admin';
 
-export function upvote(reportId: string, user: Member) {
+export async function upvote(reportId: string, user: Member) {
   const residence = user.membership.residenceId;
+  await assertOpenForActivity(reportId, user);
   return withTransaction(async (session) => {
     if (!(await Report.exists({ _id: reportId, residence }).session(session))) throw notFound('Report');
     try {
@@ -51,7 +52,7 @@ export function removeUpvote(reportId: string, user: Member) {
 async function withAuthorRoles<T extends { author: unknown }>(comments: T[], residenceId: string) {
   const ids = comments.map((c) => (c.author as { _id: Types.ObjectId } | null)?._id).filter((id): id is Types.ObjectId => Boolean(id));
   // sanitizeFilter would neutralise a plain $in, so it's marked as ours
-  const roles = await Membership.find({ residence: residenceId, user: trusted({ $in: ids }) }).select('user role').lean();
+  const roles = await Resident.find({ residence: residenceId, user: trusted({ $in: ids }) }).select('user role').lean();
   const roleOf = new Map(roles.map((m) => [m.user.toString(), m.role]));
   return comments.map((c) => {
     const author = c.author as { _id: { toString(): string }; name: string } | null;
@@ -60,8 +61,7 @@ async function withAuthorRoles<T extends { author: unknown }>(comments: T[], res
 }
 
 export async function listComments(reportId: string, page: number, limit: number, user: Member) {
-  const residence = user.membership.residenceId;
-  if (!(await Report.exists({ _id: reportId, residence }))) throw notFound('Report');
+  await assertReportVisible(reportId, user);
   const [items, total] = await Promise.all([
     Comment.find({ report: reportId })
       .sort({ createdAt: 1 })
@@ -71,7 +71,7 @@ export async function listComments(reportId: string, page: number, limit: number
       .lean(),
     Comment.countDocuments({ report: reportId }),
   ]);
-  return { items: await withAuthorRoles(items, residence), ...paginate(page, limit, total) };
+  return { items: await withAuthorRoles(items, user.membership.residenceId), ...paginate(page, limit, total) };
 }
 
 async function commentForClient(id: unknown, residence: string) {
@@ -80,6 +80,7 @@ async function commentForClient(id: unknown, residence: string) {
 }
 
 export async function addComment(reportId: string, body: string, user: Member) {
+  await assertOpenForActivity(reportId, user);
   const residence = user.membership.residenceId;
   const id = await withTransaction(async (session) => {
     if (!(await Report.exists({ _id: reportId, residence }).session(session))) throw notFound('Report');

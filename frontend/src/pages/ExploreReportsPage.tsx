@@ -20,7 +20,7 @@ const SORT_LABELS: Record<ReportSort, string> = {
 }
 
 const chip = (active: boolean) =>
-  `btn-press h-[38px] shrink-0 rounded-full px-4 text-[13px] ${
+  `btn-press h-9 shrink-0 rounded-full px-3.5 text-[13px] md:h-[38px] md:px-4 ${
     active
       ? 'border border-[#A8DDB8] bg-gradient-to-br from-leaf-300 to-leaf-400 font-bold text-forest-900 shadow-[0_4px_12px_rgb(57_168_120/0.45)]'
       : 'glass font-medium text-white'
@@ -110,7 +110,7 @@ export default function ExploreReportsPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by title or location"
-              className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none"
+              className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none md:text-sm"
             />
           </label>
           <button
@@ -150,13 +150,13 @@ export default function ExploreReportsPage() {
                 onBlur={(e) => update('location', e.target.value.trim())}
                 onKeyDown={(e) => e.key === 'Enter' && update('location', e.currentTarget.value.trim())}
                 placeholder="Location, e.g. a hall or building"
-                className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none"
+                className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none md:text-sm"
               />
             </label>
           </div>
         )}
 
-        <div className="no-scrollbar -mr-5 flex gap-2 overflow-x-auto pr-5 md:mr-0 md:flex-wrap md:pr-0" role="group" aria-label="Category">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Category">
           <button type="button" aria-pressed={!category} className={chip(!category)} onClick={() => update('category', '')}>
             All
           </button>

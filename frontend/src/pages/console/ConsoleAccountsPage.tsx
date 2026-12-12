@@ -24,7 +24,7 @@ const FILTERS: { value: AccountFilter; label: string }[] = [
 
 const dateFormat = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric' })
 
-type Action = { kind: 'suspend' | 'restore' | 'delete'; account: Account }
+type Action = { kind: 'suspend' | 'restore' | 'delete' | 'confirm'; account: Account }
 
 export default function ConsoleAccountsPage() {
   const notify = useToast()
@@ -67,7 +67,10 @@ export default function ConsoleAccountsPage() {
     setBusy(true)
     setError(null)
     try {
-      if (kind === 'delete') {
+      if (kind === 'confirm') {
+        await consoleService.confirmEmail(account._id)
+        notify(`${account.name}'s email is confirmed. They can log in now.`)
+      } else if (kind === 'delete') {
         const { reportsRemoved } = await consoleService.deleteAccount(account._id, confirmEmail.trim())
         notify(reportsRemoved ? `${account.name} and ${plural(reportsRemoved, 'report')} deleted` : `${account.name} deleted`)
       } else {
@@ -100,7 +103,7 @@ export default function ConsoleAccountsPage() {
             className="field h-12 pl-11 text-sm"
           />
         </div>
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Filter">
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter">
           {FILTERS.map((f) => (
             <button
               key={f.value}
@@ -137,6 +140,7 @@ export default function ConsoleAccountsPage() {
                     account={a}
                     onSuspend={() => open({ kind: a.suspended ? 'restore' : 'suspend', account: a })}
                     onDelete={() => open({ kind: 'delete', account: a })}
+                    onConfirmEmail={() => open({ kind: 'confirm', account: a })}
                   />
                 </li>
               ))}
@@ -176,12 +180,25 @@ export default function ConsoleAccountsPage() {
       />
 
       <ConfirmSheet
+        open={action?.kind === 'confirm'}
+        title={`Confirm ${action?.account.name ?? 'this'}'s email?`}
+        message={`Only do this if you know ${action?.account.email ?? 'the address'} belongs to them, for example when the code never arrived. They can log in straight away.`}
+        confirmLabel="Confirm email"
+        tone="neutral"
+        icon="check"
+        busy={busy}
+        error={error}
+        onConfirm={confirm}
+        onClose={() => setAction(null)}
+      />
+
+      <ConfirmSheet
         open={action?.kind === 'delete'}
         title={`Delete ${action?.account.name ?? 'this account'}?`}
         message={
           <>
             Their reports, upvotes and comments are deleted for good
-            {action?.account.residence?.role === 'owner' && <> and their residence goes to its next longest-serving member</>}. Type
+            {action?.account.residence?.role === 'owner' && <> and their residence goes to its next longest-serving resident</>}. Type
             their email to confirm.
           </>
         }
@@ -206,7 +223,17 @@ export default function ConsoleAccountsPage() {
   )
 }
 
-function AccountCard({ account: a, onSuspend, onDelete }: { account: Account; onSuspend: () => void; onDelete: () => void }) {
+function AccountCard({
+  account: a,
+  onSuspend,
+  onDelete,
+  onConfirmEmail,
+}: {
+  account: Account
+  onSuspend: () => void
+  onDelete: () => void
+  onConfirmEmail: () => void
+}) {
   return (
     <div className={`card flex h-full flex-col gap-3 rounded-2xl p-4 shadow-none ${a.suspended ? 'opacity-80' : ''}`}>
       <div className="flex min-w-0 items-start gap-3">
@@ -237,7 +264,13 @@ function AccountCard({ account: a, onSuspend, onDelete }: { account: Account; on
         <span>· joined {dateFormat.format(new Date(a.createdAt))}</span>
       </div>
 
-      <div className="mt-auto flex gap-2">
+      <div className={`mt-auto grid gap-2 ${a.emailVerified ? 'grid-cols-2 sm:flex' : 'grid-cols-2'}`}>
+        {!a.emailVerified && (
+          <Button size="sm" variant="dark" className="col-span-2" onClick={onConfirmEmail}>
+            <Icon name="check" size={15} stroke={2.2} />
+            Confirm email
+          </Button>
+        )}
         <Button size="sm" variant={a.suspended ? 'soft' : 'outline'} onClick={onSuspend}>
           <Icon name={a.suspended ? 'check' : 'lock'} size={15} />
           {a.suspended ? 'Restore' : 'Suspend'}

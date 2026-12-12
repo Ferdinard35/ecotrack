@@ -141,7 +141,7 @@ export default function ConsoleResidencesPage() {
                       <span className="flex gap-4 text-xs font-semibold text-forest-650">
                         <span className="flex items-center gap-1">
                           <Icon name="user" size={14} />
-                          {plural(r.memberCount, 'member')}
+                          {plural(r.residentCount, 'resident')}
                         </span>
                         <span className="flex items-center gap-1">
                           <Icon name="list" size={14} />

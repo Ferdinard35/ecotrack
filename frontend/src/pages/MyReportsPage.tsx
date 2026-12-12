@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button, ButtonLink } from '../components/Button'
 import { ChangePasswordSheet } from '../components/ChangePasswordSheet'
+import { TextField } from '../components/Field'
 import { Icon, type IconName } from '../components/Icon'
 import { Container, PageHeader, PageTitle } from '../components/PageHeader'
 import { InviteLinkCard, RoleBadge, VerifiedBadge } from '../components/Residence'
@@ -12,7 +13,7 @@ import { StatusPill } from '../components/StatusPill'
 import { useToast } from '../context/ToastProvider'
 import { useAuth, useMeta } from '../hooks'
 import { useFetch } from '../hooks/useFetch'
-import { getErrorMessage } from '../lib/api'
+import { getErrorCode, getErrorMessage } from '../lib/api'
 import { plural, timeAgo } from '../lib/format'
 import { paths } from '../routes/paths'
 import { currentResidenceService, reportService } from '../services'
@@ -174,6 +175,38 @@ function ResidenceSection() {
   const [leaving, setLeaving] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // an owner can't just leave: hand it over, or close it when nobody else lives there
+  const [ownerStep, setOwnerStep] = useState<'transfer' | 'close' | null>(null)
+  const [confirmName, setConfirmName] = useState('')
+
+  async function ownerLeave() {
+    setBusy(true)
+    setError(null)
+    try {
+      applySession(await currentResidenceService.leave())
+      navigate(paths.residenceStart, { replace: true })
+    } catch (err) {
+      const code = getErrorCode(err)
+      if (code === 'ONLY_RESIDENT') setOwnerStep('close')
+      else if (code === 'TRANSFER_FIRST') setOwnerStep('transfer')
+      else notify(getErrorMessage(err), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function closeResidence() {
+    setBusy(true)
+    setError(null)
+    try {
+      applySession(await currentResidenceService.close(confirmName.trim()))
+      notify('Residence closed. You can start or join another one.')
+      navigate(paths.residenceStart, { replace: true })
+    } catch (err) {
+      setError(getErrorMessage(err))
+      setBusy(false)
+    }
+  }
 
   async function leave() {
     setBusy(true)
@@ -196,18 +229,8 @@ function ResidenceSection() {
   // the platform account has no residence, it manages all of them
   if (isSuperuser) {
     return (
-      <section className="flex flex-col gap-3" aria-label="Residences">
-        <div className="card flex items-start gap-3 p-4 shadow-none">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-forest-800 text-leaf-400">
-            <Icon name="dashboard" size={20} stroke={1.8} />
-          </span>
-          <div className="flex min-w-0 flex-col gap-1">
-            <span className="text-base font-bold text-forest-800">All residences</span>
-            <span className="text-sm text-muted">
-              Verify residences, look after their members and owners, manage accounts, and keep the report categories up to date.
-            </span>
-          </div>
-        </div>
+      <section className="flex flex-col gap-2.5" aria-label="Manage">
+        <h2 className="px-1 text-[11px] font-bold tracking-[0.08em] text-forest-650 uppercase">Manage</h2>
         <QuickLinks
           links={[
             { to: paths.console, icon: 'home', label: 'Residences' },
@@ -262,9 +285,11 @@ function ResidenceSection() {
           variant="danger-outline"
           size="sm"
           className="self-start"
+          loading={busy && isOwner && !ownerStep}
           onClick={() => {
             setError(null)
-            setLeaving(true)
+            if (isOwner) ownerLeave()
+            else setLeaving(true)
           }}
         >
           <Icon name="logout" size={16} />
@@ -276,16 +301,37 @@ function ResidenceSection() {
       {links.length > 0 && <QuickLinks links={links} />}
 
       {isOwner ? (
-        <ConfirmSheet
-          open={leaving}
-          title="Transfer ownership first"
-          message={`You own ${r.name}, so you can't leave yet. Make another member the owner in Residence settings, then leave.`}
-          confirmLabel="Open members"
-          tone="neutral"
-          icon="user"
-          onConfirm={() => navigate(`${paths.residenceSettings}?tab=members`)}
-          onClose={() => setLeaving(false)}
-        />
+        <>
+          <ConfirmSheet
+            open={ownerStep === 'transfer'}
+            title="Make someone else the owner first"
+            message={`Other residents still live in ${r.name}. Make one of them the owner in Residence settings, then you can leave.`}
+            confirmLabel="Open residents"
+            tone="neutral"
+            icon="user"
+            onConfirm={() => navigate(`${paths.residenceSettings}?tab=residents`)}
+            onClose={() => setOwnerStep(null)}
+          />
+          <ConfirmSheet
+            open={ownerStep === 'close'}
+            title={`Close ${r.name}?`}
+            message="You're the only resident, so leaving closes the residence. Its reports, photos and history are deleted for good. Type its name to confirm."
+            confirmLabel="Close and leave"
+            cancelLabel="Keep it"
+            icon="trash"
+            busy={busy}
+            error={error}
+            confirmDisabled={confirmName.trim().toLowerCase() !== r.name.toLowerCase()}
+            onConfirm={closeResidence}
+            onClose={() => {
+              setOwnerStep(null)
+              setConfirmName('')
+              setError(null)
+            }}
+          >
+            <TextField label="Residence name" placeholder={r.name} value={confirmName} onChange={(e) => setConfirmName(e.target.value)} />
+          </ConfirmSheet>
+        </>
       ) : (
         <ConfirmSheet
           open={leaving}
@@ -301,6 +347,16 @@ function ResidenceSection() {
         />
       )}
     </section>
+  )
+}
+
+// shown on reports filed under a category the owner hasn't approved yet
+function PendingCategoryNote() {
+  return (
+    <p className="flex items-start gap-2 rounded-[10px] bg-gold/15 px-3 py-2 text-xs leading-relaxed text-forest-800">
+      <Icon name="eye" size={14} stroke={2} className="mt-px shrink-0" />
+      Only you and the owner can see this until they approve the new category.
+    </p>
   )
 }
 
@@ -333,6 +389,7 @@ function MyReportCard({ report, index, onDelete }: { report: Report; index: numb
       <Link to={paths.report(report._id)} className="text-base leading-snug font-bold text-forest-800 hover:underline">
         {report.title}
       </Link>
+      {report.category.status === 'pending' && <PendingCategoryNote />}
       <span className="text-[13px] text-muted">
         {report.location} · {timeAgo(report.createdAt)} · {plural(report.upvoteCount, 'upvote')}
       </span>

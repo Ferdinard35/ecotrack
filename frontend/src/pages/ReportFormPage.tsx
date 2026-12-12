@@ -16,15 +16,17 @@ import { paths } from '../routes/paths'
 import { categoryService, reportService } from '../services'
 import type { Report } from '../types'
 
-type Field = 'title' | 'description' | 'category' | 'location' | 'photo'
+type Field = 'title' | 'description' | 'category' | 'location' | 'photo' | 'newCategoryName'
 const EMPTY = { title: '', description: '', category: '', location: '' }
+const NO_SUGGESTION = { name: '', description: '' }
 
 export default function ReportFormPage() {
   const { id } = useParams()
   const editing = Boolean(id)
   const navigate = useNavigate()
   const notify = useToast()
-  const { user } = useAuth()
+  const { user, membership } = useAuth()
+  const isOwner = membership?.role === 'owner'
   const { meta } = useMeta()
 
   const categories = useFetch(() => categoryService.list(), [])
@@ -33,6 +35,9 @@ export default function ReportFormPage() {
   const [form, setForm] = useState(EMPTY)
   const [photo, setPhoto] = useState<File | null>(null)
   const [removePhoto, setRemovePhoto] = useState(false)
+  // a category that isn't on the list yet, only when reporting something new
+  const [suggesting, setSuggesting] = useState(false)
+  const [suggestion, setSuggestion] = useState(NO_SUGGESTION)
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -55,7 +60,9 @@ export default function ReportFormPage() {
   function validate() {
     const next: Partial<Record<Field, string>> = {}
     if (form.title.trim().length < 5) next.title = 'Give it a short, clear title (at least 5 characters)'
-    if (!form.category) next.category = 'Pick the category that fits best'
+    if (suggesting) {
+      if (suggestion.name.trim().length < 2) next.newCategoryName = 'Give the new category a name'
+    } else if (!form.category) next.category = 'Pick the category that fits best, or suggest a new one'
     if (form.location.trim().length < 2) next.location = 'Where is it? A hall, building or landmark'
     if (form.description.trim().length < 10) next.description = 'Describe what you saw (at least 10 characters)'
     setErrors(next)
@@ -70,7 +77,7 @@ export default function ReportFormPage() {
     const input = {
       title: form.title.trim(),
       description: form.description.trim(),
-      category: form.category,
+      category: suggesting ? undefined : form.category,
       location: form.location.trim(),
       photo,
     }
@@ -80,8 +87,15 @@ export default function ReportFormPage() {
         notify('Report updated')
         navigate(paths.account)
       } else {
-        const created = await reportService.create(input)
-        notify('Report submitted. Thanks for speaking up!')
+        const created = await reportService.create({
+          ...input,
+          newCategory: suggesting ? { name: suggestion.name.trim(), description: suggestion.description.trim() } : undefined,
+        })
+        notify(
+          suggesting && !isOwner
+            ? 'Report saved. It goes live once the owner approves the new category.'
+            : 'Report submitted. Thanks for speaking up!',
+        )
         navigate(paths.report(created._id), { replace: true })
       }
     } catch (err) {
@@ -194,14 +208,17 @@ export default function ReportFormPage() {
               <div role="radiogroup" aria-label="Category" className="flex flex-wrap gap-2">
                 {categories.loading && <span className="text-sm text-muted">Loading categories…</span>}
                 {categories.data?.map((c) => {
-                  const active = form.category === c._id
+                  const active = !suggesting && form.category === c._id
                   return (
                     <button
                       key={c._id}
                       type="button"
                       role="radio"
                       aria-checked={active}
-                      onClick={() => set('category', c._id)}
+                      onClick={() => {
+                        setSuggesting(false)
+                        set('category', c._id)
+                      }}
                       title={c.description || undefined}
                       className={`btn-press flex h-10 items-center gap-1.5 rounded-full border-[1.5px] px-4 text-[13px] ${
                         active ? 'border-forest-800 bg-forest-800 font-bold text-white' : 'border-line bg-white font-medium text-forest-800'
@@ -212,10 +229,70 @@ export default function ReportFormPage() {
                     </button>
                   )
                 })}
+                {!editing && categories.data && (
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={suggesting}
+                    onClick={() => {
+                      setSuggesting(true)
+                      setErrors((e) => ({ ...e, category: undefined }))
+                    }}
+                    className={`btn-press flex h-10 items-center gap-1.5 rounded-full border-[1.5px] border-dashed px-4 text-[13px] ${
+                      suggesting ? 'border-forest-800 bg-forest-800 font-bold text-white' : 'border-forest-600/60 bg-mint-50 font-semibold text-forest-800'
+                    }`}
+                  >
+                    <Icon name="plus" size={15} stroke={2.2} />
+                    New category
+                  </button>
+                )}
               </div>
             )}
             {errors.category && <p className="text-[13px] font-medium text-danger">{errors.category}</p>}
           </fieldset>
+
+          {suggesting && (
+            <div className="card flex animate-rise flex-col gap-3.5 p-4">
+              <div className="flex items-start gap-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-mint-100 text-forest-800">
+                  <Icon name="tag" size={18} />
+                </span>
+                <p className="text-[13px] leading-relaxed text-muted">
+                  {isOwner
+                    ? 'Not on the list? Name it and it is added for everyone in your residence.'
+                    : 'Not on the list? Suggest it. The owner checks it first, and your report appears for everyone once they approve.'}
+                </p>
+              </div>
+              <TextField
+                label="Category name"
+                placeholder="e.g. Street lighting"
+                value={suggestion.name}
+                maxLength={60}
+                onChange={(e) => {
+                  setSuggestion((s) => ({ ...s, name: e.target.value }))
+                  setErrors((er) => ({ ...er, newCategoryName: undefined }))
+                }}
+                error={errors.newCategoryName}
+              />
+              <TextField
+                label="What it covers (optional)"
+                placeholder="e.g. Broken lights, poles or wiring"
+                value={suggestion.description}
+                maxLength={300}
+                onChange={(e) => setSuggestion((s) => ({ ...s, description: e.target.value }))}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setSuggesting(false)
+                  setSuggestion(NO_SUGGESTION)
+                }}
+                className="self-start text-[13px] font-semibold text-forest-650 underline-offset-2 hover:underline"
+              >
+                Pick from the list instead
+              </button>
+            </div>
+          )}
 
           <TextField
             label="Location"

@@ -12,6 +12,7 @@ import type {
   JoinRequest,
   MeResponse,
   Meta,
+  OwnCategory,
   Paginated,
   Report,
   ReportInput,
@@ -19,7 +20,7 @@ import type {
   ReportStatus,
   ResidenceAdminStats,
   ResidenceListItem,
-  ResidenceMember,
+  Resident,
   ResidenceRole,
   Session,
   Stats,
@@ -75,22 +76,37 @@ export const residenceService = {
   cancelRequest: () => api.delete<Session>('/residences/requests/mine').then((r) => r.data),
 }
 
+type CategoryInput = { name: string; description?: string; icon?: string; isActive?: boolean }
+
 // current residence
 export const currentResidenceService = {
   get: () => api.get<CurrentResidence>('/residence').then((r) => r.data),
   leave: () => api.post<Session>('/residence/leave').then((r) => r.data),
+  // owner living there alone: delete the residence and leave
+  close: (confirmName: string) => api.post<Session>('/residence/close', { confirmName }).then((r) => r.data),
   update: (body: { name?: string; description?: string; radiusMeters?: number }) =>
     api.patch<CurrentResidence>('/residence', body).then((r) => r.data),
   regenerateInvite: () => api.post<{ inviteCode: string }>('/residence/invite').then((r) => r.data.inviteCode),
   stats: () => api.get<ResidenceAdminStats>('/residence/stats').then((r) => r.data),
-  members: () => api.get<{ items: ResidenceMember[] }>('/residence/members').then((r) => r.data.items),
+  residents: () => api.get<{ items: Resident[] }>('/residence/residents').then((r) => r.data.items),
   requests: () => api.get<{ items: JoinRequest[] }>('/residence/requests').then((r) => r.data.items),
   approve: (membershipId: string) => api.post(`/residence/requests/${membershipId}/approve`),
   reject: (membershipId: string) => api.post(`/residence/requests/${membershipId}/reject`),
   setRole: (membershipId: string, role: 'admin' | 'resident') =>
-    api.patch(`/residence/members/${membershipId}/role`, { role }),
-  remove: (membershipId: string) => api.delete(`/residence/members/${membershipId}`),
+    api.patch(`/residence/residents/${membershipId}/role`, { role }),
+  remove: (membershipId: string) => api.delete(`/residence/residents/${membershipId}`),
   transfer: (membershipId: string) => api.post('/residence/transfer', { membershipId }),
+
+  // the residence's own categories (owner only)
+  categories: () => api.get<{ items: OwnCategory[] }>('/residence/categories').then((r) => r.data.items),
+  addCategory: (body: CategoryInput) =>
+    api.post<{ category: Category }>('/residence/categories', body).then((r) => r.data.category),
+  updateCategory: (id: string, body: Partial<CategoryInput>) =>
+    api.patch<{ category: Category }>(`/residence/categories/${id}`, body).then((r) => r.data.category),
+  removeCategory: (id: string) => api.delete(`/residence/categories/${id}`),
+  approveCategory: (id: string) => api.post(`/residence/categories/${id}/approve`),
+  // a suggestion that isn't a real category: its reports move to moveTo
+  rejectCategory: (id: string, moveTo: string) => api.post(`/residence/categories/${id}/reject`, { moveTo }),
 }
 
 // console
@@ -106,13 +122,13 @@ export const consoleService = {
   setVerified: (id: string, verified: boolean) =>
     api.patch<{ _id: string; verified: boolean }>(`/console/residences/${id}`, { verified }).then((r) => r.data),
   remove: (id: string, confirmName: string) => api.delete(`/console/residences/${id}`, { data: { confirmName } }),
-  members: (id: string) =>
+  residents: (id: string) =>
     api
-      .get<{ members: ResidenceMember[]; requests: JoinRequest[] }>(`/console/residences/${id}/members`)
+      .get<{ residents: Resident[]; requests: JoinRequest[] }>(`/console/residences/${id}/residents`)
       .then((r) => r.data),
-  setMemberRole: (id: string, membershipId: string, role: ResidenceRole) =>
-    api.patch(`/console/residences/${id}/members/${membershipId}`, { role }),
-  removeMember: (id: string, membershipId: string) => api.delete(`/console/residences/${id}/members/${membershipId}`),
+  setResidentRole: (id: string, membershipId: string, role: ResidenceRole) =>
+    api.patch(`/console/residences/${id}/residents/${membershipId}`, { role }),
+  removeResident: (id: string, membershipId: string) => api.delete(`/console/residences/${id}/residents/${membershipId}`),
   approve: (id: string, membershipId: string) => api.post(`/console/residences/${id}/requests/${membershipId}/approve`),
   reject: (id: string, membershipId: string) => api.post(`/console/residences/${id}/requests/${membershipId}/reject`),
   categoryUsage: () =>
@@ -126,12 +142,13 @@ export const consoleService = {
       })
       .then((r) => r.data),
   setSuspended: (id: string, suspended: boolean) => api.patch(`/console/accounts/${id}`, { suspended }),
+  // when the sign-up code never arrived
+  confirmEmail: (id: string) => api.post(`/console/accounts/${id}/confirm-email`),
   deleteAccount: (id: string, confirmEmail: string) =>
     api.delete<{ reportsRemoved: number }>(`/console/accounts/${id}`, { data: { confirmEmail } }).then((r) => r.data),
 }
 
-// categories
-type CategoryInput = { name: string; description?: string; icon?: string; isActive?: boolean }
+// categories: the shared list (the platform account edits it)
 
 export const categoryService = {
   list: (opts: { includeInactive?: boolean } = {}) =>
@@ -151,6 +168,10 @@ function toFormData(input: Partial<ReportInput>): FormData {
   for (const key of ['title', 'description', 'category', 'location'] as const) {
     const value = input[key]
     if (value !== undefined) fd.append(key, value)
+  }
+  if (input.newCategory) {
+    fd.append('newCategoryName', input.newCategory.name)
+    if (input.newCategory.description) fd.append('newCategoryDescription', input.newCategory.description)
   }
   if (input.photo) fd.append('photo', input.photo)
   if (input.removePhoto) fd.append('removePhoto', 'true')

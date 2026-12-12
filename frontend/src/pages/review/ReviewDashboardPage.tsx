@@ -103,13 +103,23 @@ export default function ReviewDashboardPage() {
 
 // links into settings
 function PeopleStrip({ stats }: { stats: ResidenceAdminStats }) {
+  const { isOwner } = useAuth()
   const items = [
-    { label: 'Members', value: stats.members, to: `${paths.residenceSettings}?tab=members` },
-    { label: 'Admins', value: stats.admins, to: `${paths.residenceSettings}?tab=members` },
+    { label: 'Residents', value: stats.residents, to: `${paths.residenceSettings}?tab=residents` },
+    { label: 'Admins', value: stats.admins, to: `${paths.residenceSettings}?tab=residents` },
     { label: 'Join requests', value: stats.pendingRequests, to: `${paths.residenceSettings}?tab=requests`, highlight: stats.pendingRequests > 0 },
   ]
+  // only the owner approves categories, so only they see this tile
+  if (isOwner) {
+    items.push({
+      label: 'New categories',
+      value: stats.pendingCategories,
+      to: `${paths.residenceSettings}?tab=categories`,
+      highlight: stats.pendingCategories > 0,
+    })
+  }
   return (
-    <section aria-label="People" className="grid grid-cols-3 gap-2.5">
+    <section aria-label="People" className={`grid gap-2.5 ${isOwner ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
       {items.map((item) => (
         <Link
           key={item.label}

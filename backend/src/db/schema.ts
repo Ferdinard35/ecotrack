@@ -1,8 +1,27 @@
 import mongoose from 'mongoose';
-import { Category, Comment, EmailCode, Membership, Report, Residence, StatusHistory, User, Vote } from '../models';
+import { Category, Comment, EmailCode, Resident, Report, Residence, StatusHistory, User, Vote } from '../models';
 import { validators } from './validators';
 
-const MODELS = [User, EmailCode, Category, Residence, Membership, Report, Vote, Comment, StatusHistory];
+const MODELS = [User, EmailCode, Category, Residence, Resident, Report, Vote, Comment, StatusHistory];
+
+// collections that were renamed, old name -> new name. data and indexes move with them
+const RENAMED: Record<string, string> = { memberships: 'residents' };
+
+export async function renameCollections(log = console.log) {
+  const db = mongoose.connection.db!;
+  const existing = new Set((await db.listCollections({}, { nameOnly: true }).toArray()).map((c) => c.name));
+  for (const [from, to] of Object.entries(RENAMED)) {
+    if (!existing.has(from)) continue;
+    if (existing.has(to)) {
+      // both exist: keep the new one, only if the old one is empty is it safe to drop
+      if ((await db.collection(from).estimatedDocumentCount()) === 0) await db.collection(from).drop();
+      else throw new Error(`Both "${from}" and "${to}" have data. Merge them by hand before migrating.`);
+      continue;
+    }
+    await db.renameCollection(from, to);
+    log(`Renamed    ${from} -> ${to}`);
+  }
+}
 
 // create the collection if needed and apply its validator
 export async function applyValidators(log = console.log) {

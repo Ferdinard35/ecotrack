@@ -39,18 +39,18 @@ export async function deleteResidence(req: Request, res: Response) {
 
 const membershipId = (req: Request) => assertObjectId(req.params.membershipId, 'membership id');
 
-export async function members(req: Request, res: Response) {
-  res.json(await consoleService.members(residenceId(req)));
+export async function residents(req: Request, res: Response) {
+  res.json(await consoleService.residents(residenceId(req)));
 }
 
-export async function setMemberRole(req: Request, res: Response) {
+export async function setResidentRole(req: Request, res: Response) {
   const { role } = parse(z.object({ role: z.enum(['owner', 'admin', 'resident']) }), req.body);
-  await consoleService.setMemberRole(residenceId(req), membershipId(req), role);
+  await consoleService.setResidentRole(residenceId(req), membershipId(req), role);
   res.json({ ok: true });
 }
 
-export async function removeMember(req: Request, res: Response) {
-  await consoleService.removeMember(residenceId(req), membershipId(req));
+export async function removeResident(req: Request, res: Response) {
+  await consoleService.removeResident(residenceId(req), membershipId(req));
   res.status(204).end();
 }
 
@@ -78,6 +78,10 @@ const accountId = (req: Request) => assertObjectId(req.params.userId, 'account i
 
 export async function listAccounts(req: Request, res: Response) {
   res.json(await accounts.listAccounts(parse(accountsSchema, req.query)));
+}
+
+export async function confirmEmail(req: Request, res: Response) {
+  res.json(await accounts.confirmEmail(accountId(req)));
 }
 
 export async function setSuspended(req: Request, res: Response) {

@@ -5,7 +5,7 @@ import { LOCKED_STATUSES, type ReportStatus } from '../constants';
 import { Comment, Report, StatusHistory, Vote } from '../models';
 import type { ReportAttrs } from '../models/Report';
 import type { AuthUser } from './auth.service';
-import { assertActiveCategory } from './category.service';
+import * as categories from './category.service';
 import { HttpError, forbidden, notFound } from '../utils/HttpError';
 import { escapeRegex, paginate } from '../utils/validate';
 
@@ -17,7 +17,7 @@ export type Member = AuthUser & { membership: NonNullable<AuthUser['membership']
 const isAdminOf = (user: Member) => user.membership.role === 'owner' || user.membership.role === 'admin';
 
 const POPULATE = [
-  { path: 'category', select: 'name slug icon' },
+  { path: 'category', select: 'name slug icon status' },
   { path: 'reporter', select: 'name' },
 ];
 
@@ -46,6 +46,33 @@ export interface ReportInput {
   location: string;
 }
 
+// a new report either picks a category or suggests one
+export type NewReportInput = Omit<ReportInput, 'category'> & {
+  category?: string;
+  newCategory?: { name: string; description?: string };
+};
+
+const idOf = (value: unknown) => String((value as { _id?: unknown } | null)?._id ?? value);
+
+// a report filed under a category the owner hasn't approved yet is only seen by its reporter and the owner
+async function assertVisible(report: { reporter: unknown; category: unknown }, user: Member) {
+  const pending = await categories.pendingIds(user.membership.residenceId);
+  if (!pending.some((id) => id.equals(idOf(report.category)))) return;
+  if (idOf(report.reporter) === user.id || user.membership.role === 'owner') return;
+  throw notFound('Report');
+}
+
+// votes, comments and status changes wait until the category is approved
+export async function assertOpenForActivity(id: string, user: Member) {
+  const report = await Report.findOne({ _id: id, residence: user.membership.residenceId }).select('reporter category').lean();
+  if (!report) throw notFound('Report');
+  await assertVisible(report, user);
+  const pending = await categories.pendingIds(user.membership.residenceId);
+  if (pending.some((p) => p.equals(report.category))) {
+    throw new HttpError(409, 'This report is waiting for the owner to approve its new category', { code: 'CATEGORY_PENDING' });
+  }
+}
+
 // one query for the whole page
 async function votedSet(userId: string, reportIds: Types.ObjectId[]) {
   if (reportIds.length === 0) return new Set<string>();
@@ -55,7 +82,11 @@ async function votedSet(userId: string, reportIds: Types.ObjectId[]) {
 
 export async function listReports(query: ReportQuery, user: Member) {
   const filter: QueryFilter<ReportAttrs> = { residence: user.membership.residenceId };
-  if (query.category) filter.category = query.category;
+  // your own list also shows the ones still waiting on a category
+  const hidden = query.reporterId === user.id ? [] : await categories.pendingIds(user.membership.residenceId);
+  if (query.category && hidden.some((id) => id.equals(query.category))) filter.category = trusted({ $in: [] });
+  else if (query.category) filter.category = query.category;
+  else if (hidden.length) filter.category = trusted({ $nin: hidden });
   if (query.status) filter.status = query.status;
   if (query.reporterId) filter.reporter = query.reporterId;
   if (query.location) filter.location = trusted({ $regex: escapeRegex(query.location), $options: 'i' });
@@ -85,19 +116,28 @@ export async function listReports(query: ReportQuery, user: Member) {
 export async function getReport(id: string, user: Member) {
   const report = await Report.findOne({ _id: id, residence: user.membership.residenceId }).populate(POPULATE).lean();
   if (!report) throw notFound('Report');
+  await assertVisible(report, user);
   const voted = await votedSet(user.id, [report._id]);
   return { ...report, hasUpvoted: voted.has(report._id.toString()) };
 }
 
 // photo goes up first (can't be in the transaction) and gets removed if the DB part fails
-export async function createReport(input: ReportInput, photoBuffer: Buffer | undefined, user: Member) {
-  await assertActiveCategory(input.category);
+export async function createReport(input: NewReportInput, photoBuffer: Buffer | undefined, user: Member) {
   const residence = user.membership.residenceId;
+  const { newCategory, ...fields } = input;
+  if (!newCategory && !fields.category) throw new HttpError(400, 'Validation failed', { category: 'Choose a category' });
+  if (fields.category) await categories.assertUsable(fields.category, residence);
   const photo = photoBuffer ? await uploadImage(photoBuffer, user.membership.residenceSlug) : null;
 
   try {
     const id = await withTransaction(async (session) => {
-      const [report] = await Report.create([{ ...input, residence, photo, reporter: user.id }], { session });
+      let category = fields.category;
+      if (newCategory) {
+        // the owner's own suggestion needs nobody's approval
+        const suggested = await categories.suggest(residence, newCategory, user.id, user.membership.role === 'owner', session);
+        category = suggested._id.toString();
+      }
+      const [report] = await Report.create([{ ...fields, category, residence, photo, reporter: user.id }], { session });
       await StatusHistory.create(
         [{ residence, report: report._id, fromStatus: null, toStatus: report.status, note: 'Report submitted', changedBy: user.id }],
         { session },
@@ -123,7 +163,8 @@ export async function updateReport(
   if (LOCKED_STATUSES.includes(report.status)) {
     throw new HttpError(409, 'Resolved reports are kept as a record and can no longer be edited');
   }
-  if (input.category) await assertActiveCategory(input.category);
+  if (input.category) await categories.assertUsable(input.category, user.membership.residenceId);
+  const oldCategory = report.category;
 
   const oldPhotoId = report.photo?.publicId;
   let newPhotoId: string | undefined;
@@ -147,6 +188,8 @@ export async function updateReport(
   }
   // delete the old photo
   if (newPhotoId || photo.remove) await deleteImage(oldPhotoId);
+  // moved off a suggestion: drop the suggestion if nothing else uses it
+  if (input.category && !oldCategory.equals(input.category)) await categories.dropUnusedSuggestion(oldCategory);
   return getReport(id, user);
 }
 
@@ -169,6 +212,14 @@ export async function deleteReport(id: string, user: Member) {
     await Report.deleteOne({ _id: id }, { session });
   });
   await deleteImage(report.photo?.publicId);
+  await categories.dropUnusedSuggestion(report.category);
+}
+
+// reading a report's comments or history follows the same rule as reading the report
+export async function assertReportVisible(id: string, user: Member) {
+  const report = await Report.findOne({ _id: id, residence: user.membership.residenceId }).select('reporter category').lean();
+  if (!report) throw notFound('Report');
+  await assertVisible(report, user);
 }
 
 export async function assertReportInResidence(id: string, user: Member) {
