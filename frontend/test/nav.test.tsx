@@ -10,6 +10,11 @@ const links = () =>
     .filter(Boolean)
 
 describe('navigation per role', () => {
+  it('the logo and name go to the home screen', () => {
+    renderPage(<DesktopNav />, { auth: authAs(person, membershipAs('resident')) })
+    expect(screen.getByRole('link', { name: 'EcoTrack home' })).toHaveAttribute('href', '/')
+  })
+
   it('a resident gets Home, Explore, Report and Account', () => {
     renderPage(<DesktopNav />, { auth: authAs(person, membershipAs('resident')) })
     const items = links().join(' | ')

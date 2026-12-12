@@ -89,7 +89,7 @@ export function DesktopNav() {
   return (
     <nav aria-label="Main" className="sticky top-0 z-30 hidden border-b border-forest-600/20 bg-forest-800 md:block">
       <div className="mx-auto flex h-16 max-w-5xl items-center gap-2 px-8">
-        <Link to={isSuperuser ? paths.console : paths.home} aria-label={`${env.appName} home`} className="mr-3 flex shrink-0 items-center gap-2.5 text-white lg:mr-6">
+        <Link to={paths.home} aria-label={`${env.appName} home`} className="mr-3 flex shrink-0 items-center gap-2.5 text-white lg:mr-6">
           <LogoBadge className="size-9" />
           <span className="font-display text-xl font-bold tracking-tight">{env.appName}</span>
         </Link>

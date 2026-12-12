@@ -9,11 +9,11 @@ export function LogoMark({ className = '' }: { className?: string }) {
   )
 }
 
-// the "E" on a white disc, like the intro screen
+// the logo as an app-icon tile: the teal "E" on white, as in the logo artwork
 export function LogoBadge({ className = 'size-9' }: { className?: string }) {
   return (
-    <span className={`flex shrink-0 items-center justify-center rounded-full bg-white text-brand shadow-[0_2px_8px_rgb(15_45_33/0.25)] ring-2 ring-brand/70 ring-offset-1 ring-offset-transparent ${className}`}>
-      <LogoMark className="h-[58%] w-auto translate-x-[3%]" />
+    <span className={`flex shrink-0 items-center justify-center rounded-[28%] bg-white text-brand ${className}`}>
+      <LogoMark className="h-[64%] w-auto" />
     </span>
   )
 }
