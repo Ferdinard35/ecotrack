@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react'
 import { Contours, Sprig, Waves } from '../../components/Decor'
+import { EDGE, ScreenEdges } from '../../components/ScreenEdges'
 
 export function AuthShell({ top, children }: { top: ReactNode; children: ReactNode }) {
   return (
     <div className="band relative flex min-h-dvh flex-col lg:grid lg:grid-cols-[1.05fr_1fr]">
+      <ScreenEdges top={EDGE.band} bottom={EDGE.card} className="lg:hidden" />
       <div className="relative overflow-hidden lg:flex lg:items-center">
         <Contours cx={330} cy={40} rings={7} gap={30} seed={1.2} />
         <Contours cx={10} cy={290} rings={5} gap={30} seed={2.4} color="#52C294" opacity={0.16} />

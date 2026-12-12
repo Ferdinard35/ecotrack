@@ -66,13 +66,13 @@
 }
 
 @layer base {
-  /* behind every screen: green at the top (headers are green), light at the bottom (pages end light),
-     so pulling past either end on a phone never shows a white band */
+  /* green behind every screen, so pulling past the top never shows white */
   html {
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
-    background: linear-gradient(180deg, var(--color-forest-800) 50%, #f1f8f3 50%);
+    /* solid, because Safari reads this colour for its bars when nothing else is at the edge */
+    background-color: #2f7558;
     overflow-x: clip;
   }
   body {

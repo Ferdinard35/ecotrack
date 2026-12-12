@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { env } from '../config/env'
 import { Button, Spinner } from './Button'
 import { LogoMark } from './Logo'
+import { EDGE, ScreenEdges } from './ScreenEdges'
 
 // free Render sleeps, so check it's up before loading and show a wait screen if not
 const SHOW_AFTER_MS = 1200
@@ -54,6 +55,7 @@ export function ServerGate({ children }: { children: ReactNode }) {
 
   return (
     <main className="page-bg flex min-h-dvh items-center justify-center px-4">
+      <ScreenEdges top={EDGE.page} bottom={EDGE.page} className="" />
       <div role="status" aria-live="polite" className="card flex w-full max-w-sm flex-col items-center gap-4 p-8 text-center">
         <LogoMark className="h-14 w-auto text-brand" />
         {state === 'waking' ? (

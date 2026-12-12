@@ -3,6 +3,7 @@ import { Contours } from '../components/Decor'
 import { useAuth } from '../hooks'
 import { paths } from '../routes/paths'
 import { LogoBadge } from '../components/Logo'
+import { EDGE, ScreenEdges } from '../components/ScreenEdges'
 
 export default function NotFoundPage() {
   const { user } = useAuth()
@@ -10,6 +11,7 @@ export default function NotFoundPage() {
 
   return (
     <main className="band relative flex min-h-lvh flex-col items-center justify-center gap-4 overflow-hidden px-6 text-center text-white">
+      <ScreenEdges top={EDGE.band} bottom={EDGE.band} className="" />
       <Contours cx={195} cy={150} rings={9} gap={24} seed={3} opacity={0.22} />
       <LogoBadge className="relative size-16 animate-rise" />
       <h1 className="relative font-display text-4xl font-extrabold tracking-tight">Nothing grows here</h1>

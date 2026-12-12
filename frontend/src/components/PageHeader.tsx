@@ -45,7 +45,7 @@ export function PageTitle({ children, className = '' }: { children: ReactNode; c
 export function ActionBar({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <div
-      className={`sticky bottom-0 z-20 -mx-5 -mb-8 mt-2 border-t border-sage/35 bg-gradient-to-b from-white/95 to-[#f3f8f4] px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur md:static md:mx-0 md:mb-0 md:border-0 md:bg-none md:p-0 md:backdrop-blur-none ${className}`}
+      className={`sticky bottom-0 z-20 -mx-5 -mb-8 mt-2 border-t border-sage/35 bg-[#F3F8F4] bg-gradient-to-b from-white/95 to-[#f3f8f4] px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur md:static md:mx-0 md:mb-0 md:border-0 md:bg-none md:bg-transparent md:p-0 md:backdrop-blur-none ${className}`}
     >
       {children}
     </div>

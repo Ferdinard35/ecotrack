@@ -7,6 +7,7 @@ import { introStorage } from '../../lib/introStorage'
 import { paths } from '../../routes/paths'
 import { CONTOURS, Sprigs } from './introArt'
 import './intro.css'
+import { EDGE, ScreenEdges } from '../../components/ScreenEdges'
 
 // "Eco" bold, the rest lighter, as in the design
 const BOLD_PART = 3
@@ -31,7 +32,8 @@ export default function WelcomePage() {
   const letters = env.appName.split('')
 
   return (
-    <main className="fixed inset-0 overflow-hidden bg-[radial-gradient(110%_70%_at_85%_0%,rgb(117_185_138/0.6)_0%,rgb(117_185_138/0)_60%),radial-gradient(90%_60%_at_5%_100%,rgb(43_168_154/0.35)_0%,rgb(43_168_154/0)_62%),linear-gradient(160deg,#3F9A73_0%,#2F7E5C_45%,#245C43_100%)] text-white">
+    <main className="fixed inset-0 overflow-hidden bg-[#2F7E5C] bg-[radial-gradient(110%_70%_at_85%_0%,rgb(117_185_138/0.6)_0%,rgb(117_185_138/0)_60%),radial-gradient(90%_60%_at_5%_100%,rgb(43_168_154/0.35)_0%,rgb(43_168_154/0)_62%),linear-gradient(160deg,#3F9A73_0%,#2F7E5C_45%,#245C43_100%)] text-white">
+      <ScreenEdges top={EDGE.introTop} bottom={EDGE.introBottom} className="" />
       <div aria-hidden="true" className="intro-bg pointer-events-none absolute inset-0 overflow-hidden">
         <svg width="100%" height="100%" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 opacity-10">
           {CONTOURS.map((d, i) => (

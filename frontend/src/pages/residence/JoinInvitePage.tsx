@@ -14,6 +14,7 @@ import { plural } from '../../lib/format'
 import { paths } from '../../routes/paths'
 import { residenceService } from '../../services'
 import { LogoBadge } from '../../components/Logo'
+import { EDGE, ScreenEdges } from '../../components/ScreenEdges'
 
 // works logged out too
 export default function JoinInvitePage() {
@@ -44,6 +45,7 @@ export default function JoinInvitePage() {
 
   return (
     <main className="band relative flex min-h-lvh flex-col items-center justify-center overflow-hidden px-5 pt-[max(3rem,env(safe-area-inset-top))] pb-[max(3rem,env(safe-area-inset-bottom))]">
+      <ScreenEdges top={EDGE.band} bottom={EDGE.band} className="" />
       <Contours cx={320} cy={60} rings={8} gap={26} seed={2} opacity={0.2} />
       <Contours cx={40} cy={280} rings={6} gap={28} seed={5} color="#52C294" opacity={0.16} />
       <Waves />

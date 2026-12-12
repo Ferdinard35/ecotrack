@@ -59,7 +59,7 @@ export default function ReportDetailsPage() {
           </button>
         </div>
 
-        <div className="page-bg relative isolate -mt-[26px] flex flex-col gap-4 overflow-hidden rounded-t-[26px] px-5 pt-[22px] pb-6 shadow-[0_-8px_24px_rgb(27_74_53/0.18)] md:mt-5 md:rounded-[26px] md:bg-none md:px-0 md:shadow-none">
+        <div className="page-bg relative isolate -mt-[26px] flex flex-col gap-4 overflow-hidden rounded-t-[26px] px-5 pt-[22px] pb-6 shadow-[0_-8px_24px_rgb(27_74_53/0.18)] md:mt-5 md:rounded-[26px] md:bg-none md:bg-transparent md:px-0 md:shadow-none">
           <Contours cx={340} cy={60} rings={6} gap={26} seed={5} color="#21865B" opacity={0.14} className="-z-10 md:hidden" />
 
           <div className="flex items-center justify-between gap-3">
@@ -307,7 +307,7 @@ function CommentForm({ reportId, onAdded }: { reportId: string; onAdded: (c: Com
 
   return (
     // bottom bar on phones
-    <div className="sticky bottom-0 z-20 -mb-8 border-t border-sage/35 bg-gradient-to-b from-white/95 to-[#f3f8f4] px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur md:bottom-4 md:mx-auto md:mb-0 md:max-w-3xl md:border-0 md:bg-none md:px-8 md:pb-0 md:backdrop-blur-none">
+    <div className="sticky bottom-0 z-20 -mb-8 border-t border-sage/35 bg-[#F3F8F4] bg-gradient-to-b from-white/95 to-[#f3f8f4] px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur md:bottom-4 md:mx-auto md:mb-0 md:max-w-3xl md:border-0 md:bg-none md:bg-transparent md:px-8 md:pb-0 md:backdrop-blur-none">
       <form onSubmit={submit} className="flex gap-2.5 md:rounded-2xl md:border md:border-line md:bg-white md:p-2.5 md:shadow-[var(--shadow-card)]">
         <label htmlFor="comment" className="sr-only">
           Add a comment
