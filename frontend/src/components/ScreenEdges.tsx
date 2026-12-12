@@ -1,14 +1,14 @@
-// iPhone Safari paints the strip behind the clock and the strip around its bottom toolbar
-// with the solid colour of whatever is fixed at the very top and bottom of the page
-// (gradients are ignored, so without these it falls back to white). Each screen passes
-// the colour its own top and bottom edges actually have, so the page runs edge to edge.
+// iPhone Safari colours the strip behind the clock and the strip around its bottom toolbar
+// from the solid colour fixed at the very top and bottom of the page (gradients are ignored,
+// so without these it falls back to white). The top one is a hairline so the header's own
+// design still shows behind the clock; each screen passes the colours of its own edges.
 export function ScreenEdges({ top, bottom, className = 'md:hidden' }: { top?: string; bottom?: string; className?: string }) {
   return (
     <>
       {top && (
         <div
           aria-hidden="true"
-          className={`pointer-events-none fixed inset-x-0 top-0 z-40 h-[max(env(safe-area-inset-top),2px)] ${className}`}
+          className={`pointer-events-none fixed inset-x-0 top-0 z-40 h-0.5 ${className}`}
           style={{ backgroundColor: top }}
         />
       )}
