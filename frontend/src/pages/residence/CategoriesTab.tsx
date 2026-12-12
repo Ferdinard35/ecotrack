@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/Button'
 import { TextField } from '../../components/Field'
-import { Icon } from '../../components/Icon'
+import { Icon, categoryIcons } from '../../components/Icon'
+import { IconPicker } from '../../components/IconPicker'
 import { ConfirmSheet } from '../../components/Sheet'
 import { EmptyState, ErrorNotice, SkeletonList } from '../../components/States'
 import { useToast } from '../../context/ToastProvider'
@@ -26,6 +27,7 @@ export function CategoriesTab({ onPendingChange }: { onPendingChange: (pending: 
 
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
+  const [icon, setIcon] = useState<string>(categoryIcons[0])
   const [formError, setFormError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
 
@@ -110,11 +112,12 @@ export function CategoriesTab({ onPendingChange }: { onPendingChange: (pending: 
     }
     setAdding(true)
     try {
-      const created = await currentResidenceService.addCategory({ name: name.trim(), description: description.trim() })
+      const created = await currentResidenceService.addCategory({ name: name.trim(), description: description.trim(), icon })
       afterChange([...list, { ...created, createdBy: null, reportCount: 0 }])
       notify(`"${created.name}" added`)
       setName('')
       setDescription('')
+      setIcon(categoryIcons[0])
     } catch (err) {
       setFormError(getFieldErrors(err).name ?? getErrorMessage(err))
     } finally {
@@ -215,6 +218,7 @@ export function CategoriesTab({ onPendingChange }: { onPendingChange: (pending: 
             maxLength={300}
             onChange={(e) => setDescription(e.target.value)}
           />
+          <IconPicker value={icon} onChange={setIcon} />
           {formError && <p className="text-[13px] font-medium text-danger">{formError}</p>}
           <Button type="submit" loading={adding}>
             <Icon name="plus" size={17} stroke={2.2} />

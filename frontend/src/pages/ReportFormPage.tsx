@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button, ButtonLink } from '../components/Button'
 import { CharCount, TextArea, TextField } from '../components/Field'
-import { Icon } from '../components/Icon'
+import { categoryIcons, Icon } from '../components/Icon'
+import { IconPicker } from '../components/IconPicker'
 import { ActionBar, Container, HeaderIconLink, PageHeader } from '../components/PageHeader'
 import { PhotoPicker } from '../components/PhotoPicker'
 import { ConfirmSheet } from '../components/Sheet'
@@ -18,7 +19,7 @@ import type { Report } from '../types'
 
 type Field = 'title' | 'description' | 'category' | 'location' | 'photo' | 'newCategoryName'
 const EMPTY = { title: '', description: '', category: '', location: '' }
-const NO_SUGGESTION = { name: '', description: '' }
+const NO_SUGGESTION = { name: '', description: '', icon: categoryIcons[0] as string }
 
 export default function ReportFormPage() {
   const { id } = useParams()
@@ -89,7 +90,9 @@ export default function ReportFormPage() {
       } else {
         const created = await reportService.create({
           ...input,
-          newCategory: suggesting ? { name: suggestion.name.trim(), description: suggestion.description.trim() } : undefined,
+          newCategory: suggesting
+            ? { name: suggestion.name.trim(), description: suggestion.description.trim(), icon: suggestion.icon }
+            : undefined,
         })
         notify(
           suggesting && !isOwner
@@ -255,7 +258,7 @@ export default function ReportFormPage() {
             <div className="card flex animate-rise flex-col gap-3.5 p-4">
               <div className="flex items-start gap-3">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-mint-100 text-forest-800">
-                  <Icon name="tag" size={18} />
+                  <Icon name={suggestion.icon} size={18} />
                 </span>
                 <p className="text-[13px] leading-relaxed text-muted">
                   {isOwner
@@ -281,6 +284,7 @@ export default function ReportFormPage() {
                 maxLength={300}
                 onChange={(e) => setSuggestion((s) => ({ ...s, description: e.target.value }))}
               />
+              <IconPicker label="Pick an icon" value={suggestion.icon} onChange={(icon) => setSuggestion((s) => ({ ...s, icon }))} />
               <button
                 type="button"
                 onClick={() => {
@@ -335,7 +339,6 @@ export default function ReportFormPage() {
               </div>
             ) : (
               <Button type="submit" loading={saving} className="mx-auto w-full max-w-2xl">
-                <Icon name="leaf" size={18} stroke={2} />
                 Submit report
               </Button>
             )}

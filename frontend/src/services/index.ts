@@ -172,6 +172,7 @@ function toFormData(input: Partial<ReportInput>): FormData {
   if (input.newCategory) {
     fd.append('newCategoryName', input.newCategory.name)
     if (input.newCategory.description) fd.append('newCategoryDescription', input.newCategory.description)
+    if (input.newCategory.icon) fd.append('newCategoryIcon', input.newCategory.icon)
   }
   if (input.photo) fd.append('photo', input.photo)
   if (input.removePhoto) fd.append('removePhoto', 'true')

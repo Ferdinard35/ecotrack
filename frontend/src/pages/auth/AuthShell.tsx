@@ -25,7 +25,7 @@ export function AuthShell({ top, children }: { top: ReactNode; children: ReactNo
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
           <Contours cx={360} cy={50} rings={7} gap={30} seed={4} color="#21865B" opacity={0.12} />
         </div>
-        <div className="relative mx-auto flex w-full max-w-md flex-1 animate-rise flex-col px-6 pt-8 pb-7 lg:flex-none lg:py-12">
+        <div className="relative mx-auto flex w-full max-w-md flex-1 animate-rise flex-col px-6 pt-8 pb-[max(1.75rem,env(safe-area-inset-bottom))] lg:flex-none lg:py-12">
           {children}
         </div>
       </div>

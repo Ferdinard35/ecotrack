@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/Button'
 import { TextArea, TextField } from '../../components/Field'
 import { Icon, categoryIcons } from '../../components/Icon'
+import { IconPicker } from '../../components/IconPicker'
 import { Container, HeaderIconLink, PageHeader, PageTitle } from '../../components/PageHeader'
 import { paths } from '../../routes/paths'
 import { ConfirmSheet, Sheet } from '../../components/Sheet'
@@ -181,29 +182,7 @@ export default function ConsoleCategoriesPage() {
             onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
             error={errors.description}
           />
-          <fieldset>
-            <legend className="mb-2 text-[13px] font-bold text-forest-800">Icon</legend>
-            <div role="radiogroup" aria-label="Icon" className="flex flex-wrap gap-2">
-              {categoryIcons.map((name) => {
-                const active = draft.icon === name
-                return (
-                  <button
-                    key={name}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    aria-label={name}
-                    onClick={() => setDraft((d) => ({ ...d, icon: name }))}
-                    className={`btn-press flex size-11 items-center justify-center rounded-xl border-[1.5px] ${
-                      active ? 'border-forest-800 bg-forest-800 text-leaf-300' : 'border-line bg-white text-forest-800'
-                    }`}
-                  >
-                    <Icon name={name} size={20} stroke={1.8} />
-                  </button>
-                )
-              })}
-            </div>
-          </fieldset>
+          <IconPicker value={draft.icon} onChange={(icon) => setDraft((d) => ({ ...d, icon }))} />
           {editing !== 'new' && (
             <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3">
               <span className="flex flex-col">

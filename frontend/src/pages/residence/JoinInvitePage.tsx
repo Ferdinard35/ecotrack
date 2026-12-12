@@ -43,7 +43,7 @@ export default function JoinInvitePage() {
   const alreadyHere = membership && r && membership.residence._id === r._id
 
   return (
-    <main className="band relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-5 py-12">
+    <main className="band relative flex min-h-lvh flex-col items-center justify-center overflow-hidden px-5 pt-[max(3rem,env(safe-area-inset-top))] pb-[max(3rem,env(safe-area-inset-bottom))]">
       <Contours cx={320} cy={60} rings={8} gap={26} seed={2} opacity={0.2} />
       <Contours cx={40} cy={280} rings={6} gap={28} seed={5} color="#52C294" opacity={0.16} />
       <Waves />

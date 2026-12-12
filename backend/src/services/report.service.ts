@@ -49,7 +49,7 @@ export interface ReportInput {
 // a new report either picks a category or suggests one
 export type NewReportInput = Omit<ReportInput, 'category'> & {
   category?: string;
-  newCategory?: { name: string; description?: string };
+  newCategory?: { name: string; description?: string; icon?: string };
 };
 
 const idOf = (value: unknown) => String((value as { _id?: unknown } | null)?._id ?? value);

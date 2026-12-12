@@ -283,7 +283,7 @@ export interface ReportInput {
   description: string
   // empty when suggesting a new category instead
   category?: string
-  newCategory?: { name: string; description?: string }
+  newCategory?: { name: string; description?: string; icon?: string }
   location: string
   photo?: File | null
   removePhoto?: boolean

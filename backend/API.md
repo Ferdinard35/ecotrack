@@ -172,7 +172,7 @@ The `/categories` routes manage the shared list. Each residence's own categories
 |---|---|---|---|---|
 | GET | `/reports` | Resident | Query `q`, `category`, `status`, `location`, `mine=true`, `sort` = `upvotes` (default: most upvoted, newest first on ties) \| `recent` \| `oldest`, `page`, `limit` (max 50) | paginated `Report[]` |
 | GET | `/reports/:id` | Resident | – | `200 { report }` |
-| POST | `/reports` | Resident | **multipart** `title`, `description`, `category` **or** `newCategoryName` (+ `newCategoryDescription?`), `location`, `photo?` | `201 { report }`. The photo goes to `Ecotrack/<residence-slug>`. A new category is saved as a suggestion: only the reporter and the owner see the report until the owner approves it (an owner's own suggestion is approved at once) |
+| POST | `/reports` | Resident | **multipart** `title`, `description`, `category` **or** `newCategoryName` (+ `newCategoryDescription?`, `newCategoryIcon?`), `location`, `photo?` | `201 { report }`. The photo goes to `Ecotrack/<residence-slug>`. A new category is saved as a suggestion: only the reporter and the owner see the report until the owner approves it (an owner's own suggestion is approved at once) |
 | PATCH | `/reports/:id` | Resident (reporter) | **multipart**, any field, `removePhoto=true` | `200 { report }`; `409` once resolved. A replaced photo is deleted from Cloudinary |
 | DELETE | `/reports/:id` | Resident (reporter) or Admin | – | `204`; deletes votes, comments, history and the photo |
 

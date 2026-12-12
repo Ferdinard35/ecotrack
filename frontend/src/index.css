@@ -66,16 +66,18 @@
 }
 
 @layer base {
-  /* green behind the page so the bounce at the top and bottom of a phone isn't white */
+  /* behind every screen: green at the top (headers are green), light at the bottom (pages end light),
+     so pulling past either end on a phone never shows a white band */
   html {
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
-    background-color: var(--color-forest-800);
+    background: linear-gradient(180deg, var(--color-forest-800) 50%, #f1f8f3 50%);
     overflow-x: clip;
   }
   body {
-    @apply min-h-dvh bg-paper font-sans text-ink antialiased;
+    @apply min-h-dvh font-sans text-ink antialiased;
+    background: transparent;
     overflow-x: clip;
   }
   ::placeholder {

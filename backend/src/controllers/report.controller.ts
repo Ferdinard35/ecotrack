@@ -29,6 +29,7 @@ const createSchema = z
     category: fields.category.optional(),
     newCategoryName: z.string().trim().min(2, 'Use at least 2 characters').max(60).optional(),
     newCategoryDescription: z.string().trim().max(300).optional(),
+    newCategoryIcon: z.string().trim().regex(/^[a-z0-9-]+$/, 'Invalid icon').max(40).optional(),
   })
   .refine((v) => Boolean(v.category) !== Boolean(v.newCategoryName), {
     message: 'Choose a category or suggest a new one',
@@ -50,8 +51,10 @@ export async function getReport(req: Request, res: Response) {
 }
 
 export async function createReport(req: Request, res: Response) {
-  const { newCategoryName, newCategoryDescription, ...input } = parse(createSchema, req.body);
-  const newCategory = newCategoryName ? { name: newCategoryName, description: newCategoryDescription } : undefined;
+  const { newCategoryName, newCategoryDescription, newCategoryIcon, ...input } = parse(createSchema, req.body);
+  const newCategory = newCategoryName
+    ? { name: newCategoryName, description: newCategoryDescription, icon: newCategoryIcon }
+    : undefined;
   const report = await reports.createReport({ ...input, newCategory }, req.file?.buffer, currentMember(req));
   res.status(201).json({ report });
 }

@@ -24,6 +24,7 @@ function reportWithNewCategory(user: TestUser, name: string, title = 'Broken str
     .field('description', 'It has been off for three nights now.')
     .field('newCategoryName', name)
     .field('newCategoryDescription', 'Lights, poles and wiring')
+    .field('newCategoryIcon', 'bulb')
     .field('location', 'Block C');
 }
 
@@ -36,7 +37,7 @@ describe('suggesting a category while reporting', () => {
     const res = await reportWithNewCategory(resident, 'Street Lighting');
     expect(res.status).toBe(201);
     const reportId = res.body.report._id as string;
-    expect(res.body.report.category).toMatchObject({ name: 'Street Lighting', status: 'pending' });
+    expect(res.body.report.category).toMatchObject({ name: 'Street Lighting', status: 'pending', icon: 'bulb' });
 
     // neighbours can't see, open, upvote or comment on it
     expect(await listIds(neighbour)).not.toContain(reportId);

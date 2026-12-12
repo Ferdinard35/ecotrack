@@ -9,7 +9,7 @@ export default function NotFoundPage() {
   const home = user ? paths.home : paths.login
 
   return (
-    <main className="band relative flex min-h-dvh flex-col items-center justify-center gap-4 overflow-hidden px-6 text-center text-white">
+    <main className="band relative flex min-h-lvh flex-col items-center justify-center gap-4 overflow-hidden px-6 text-center text-white">
       <Contours cx={195} cy={150} rings={9} gap={24} seed={3} opacity={0.22} />
       <LogoBadge className="relative size-16 animate-rise" />
       <h1 className="relative font-display text-4xl font-extrabold tracking-tight">Nothing grows here</h1>

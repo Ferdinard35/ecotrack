@@ -148,7 +148,7 @@ export function deleteOwn(residence: Id, id: string) {
 // a resident's suggestion, made in the same transaction as their report
 export async function suggest(
   residence: Id,
-  input: { name: string; description?: string },
+  input: { name: string; description?: string; icon?: string },
   userId: Id,
   autoApprove: boolean,
   session: ClientSession,
@@ -160,6 +160,7 @@ export async function suggest(
         {
           name: input.name,
           description: input.description ?? '',
+          ...(input.icon && { icon: input.icon }),
           slug: slugify(input.name),
           residence,
           status: autoApprove ? 'approved' : 'pending',
