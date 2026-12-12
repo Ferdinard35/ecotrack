@@ -17,7 +17,7 @@ const transport = mailEnabled
     })
   : null;
 
-// with no SMTP set up (local dev, tests) mail lands here instead of being sent
+// no SMTP (local, tests): mail goes here instead
 export const outbox: Mail[] = [];
 
 export async function sendMail(mail: Mail) {

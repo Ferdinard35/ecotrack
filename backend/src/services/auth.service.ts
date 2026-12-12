@@ -170,9 +170,7 @@ export async function resolveToken(token: string): Promise<AuthUser> {
   };
 }
 
-// runs on startup: SEED_ADMIN_EMAIL has to exist and be the superuser. never log the password
-// SEED_ADMIN_EMAIL changed: move the current platform account to the new email
-// instead of making a second one (only if nobody already uses that email)
+// SEED_ADMIN_EMAIL changed: move the platform account over instead of making a second one
 export async function moveSuperuserTo(email: string) {
   if (await User.exists({ email })) return false;
   const current = await User.findOne({ systemRole: 'superuser' }).sort({ createdAt: 1 });
@@ -198,8 +196,7 @@ export async function ensureSuperuser() {
   await moveSuperuserTo(email);
   const existing = await User.findOne({ email }).select('systemRole emailVerified');
   if (existing) {
-    // the platform account doesn't belong to any residence. anything it owned is
-    // handed on first, so no residence is ever left without an owner
+    // platform account can't be in a residence, hand over anything it owned
     try {
       await withTransaction(async (session) => {
         const handed = await handOverOwnership(existing._id, session);

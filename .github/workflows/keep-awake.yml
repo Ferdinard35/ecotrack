@@ -1,8 +1,4 @@
-# Render's free plan puts the API to sleep after 15 minutes without traffic.
-# This pings /api/health every 10 minutes so it stays awake.
-# Set it up: repository Settings > Secrets and variables > Actions > Variables >
-#   HEALTH_URL = https://<your-service>.onrender.com/api/health
-# With no HEALTH_URL set it does nothing.
+# keeps the free Render API from sleeping. needs the HEALTH_URL repo variable
 name: Keep API awake
 
 on:
@@ -21,5 +17,5 @@ jobs:
       - name: Ping the health check
         env:
           HEALTH_URL: ${{ vars.HEALTH_URL }}
-        # a cold start can take ~50 s, so give it time and a few tries
+        # cold start can take ~50s
         run: curl --fail --silent --show-error --max-time 90 --retry 3 --retry-delay 10 "$HEALTH_URL"

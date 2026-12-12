@@ -13,7 +13,7 @@ export interface AuthContextValue {
   isResidenceAdmin: boolean
   isOwner: boolean
   login: (email: string, password: string) => Promise<User>
-  // emails a code, the account works once it's entered
+  // sends the email code
   register: (name: string, email: string, password: string) => Promise<{ email: string }>
   verifyEmail: (email: string, code: string) => Promise<User>
   logout: () => Promise<void>

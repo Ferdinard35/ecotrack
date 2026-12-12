@@ -3,8 +3,7 @@ import { env } from '../config/env'
 import { Button, Spinner } from './Button'
 import { Icon } from './Icon'
 
-// the free server sleeps when nobody uses it and takes up to a minute to wake.
-// check /health first: awake, the app opens straight away; asleep, people see why they're waiting
+// free Render sleeps, so check it's up before loading and show a wait screen if not
 const SHOW_AFTER_MS = 1200
 const RETRY_EVERY_MS = 3000
 const GIVE_UP_AFTER_MS = 120_000
@@ -29,7 +28,7 @@ export function ServerGate({ children }: { children: ReactNode }) {
     const controller = new AbortController()
     const started = Date.now()
     let retry: number | undefined
-    // only show the waiting screen if the first answer is slow
+    // no flash if it answers quickly
     const reveal = window.setTimeout(() => setState((s) => (s === 'checking' ? 'waking' : s)), SHOW_AFTER_MS)
     const tick = window.setInterval(() => setSeconds(Math.round((Date.now() - started) / 1000)), 1000)
 

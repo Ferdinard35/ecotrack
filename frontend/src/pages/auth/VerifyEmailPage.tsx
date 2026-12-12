@@ -24,7 +24,7 @@ export default function VerifyEmailPage() {
   const navigate = useNavigate()
   const state = (useLocation().state as VerifyState | null) ?? {}
 
-  // the address comes through router state, never the URL
+  // email via router state, not the URL
   const [email, setEmail] = useState(state.email ?? '')
   const [code, setCode] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -49,7 +49,7 @@ export default function VerifyEmailPage() {
     setSubmitting(true)
     try {
       await verifyEmail(email.trim(), code)
-      // brand-new accounts have no residence yet, unless they came from an invite
+      // new accounts go find a residence, unless they came from an invite
       navigate(state.from?.pathname ?? paths.residenceStart, { replace: true })
     } catch (err) {
       setCodeError(getFieldErrors(err).code)

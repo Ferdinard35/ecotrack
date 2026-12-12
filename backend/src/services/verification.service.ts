@@ -10,7 +10,7 @@ export const CODE_MINUTES = 15;
 export const MAX_ATTEMPTS = 5;
 export const RESEND_SECONDS = 60;
 
-// keyed with the server secret so a leaked table can't be brute-forced offline
+// hmac with the server secret, a leaked table is useless on its own
 const hashOf = (userId: Types.ObjectId | string, code: string) =>
   createHmac('sha256', env.JWT_SECRET).update(`${userId}:${code}`).digest('hex');
 

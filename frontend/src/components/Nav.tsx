@@ -126,7 +126,7 @@ export function DesktopNav() {
               </span>
             </Link>
           ))}
-        {/* the platform account's name isn't shown, it would only read as a role */}
+        {/* no name for the platform account */}
         {user && !isSuperuser && items.length <= 4 && (
           <span className="ml-3 hidden max-w-40 truncate text-sm whitespace-nowrap text-mint-100 lg:inline">{user.name}</span>
         )}

@@ -1,13 +1,10 @@
-// who owns a residence. every residence has exactly one owner:
-// residences.owner is required by the validator, one_owner_per_residence stops a second
-// owner membership, and both are only ever changed here inside a transaction
+// residence ownership. there's always exactly one owner, and it only changes in here
 import { trusted, type ClientSession, type Types } from 'mongoose';
 import { withTransaction } from '../config/db';
 import { Membership, Residence } from '../models';
 import { HttpError, notFound } from '../utils/HttpError';
 
-// make this member the owner. the old owner becomes an admin and residences.owner follows.
-// demote first: one_owner_per_residence won't allow two owners even for a moment
+// new owner, old one becomes admin. demote first or the unique index complains
 export async function setOwner(residenceId: Types.ObjectId | string, membershipId: Types.ObjectId | string, session: ClientSession) {
   const next = await Membership.findOne({ _id: membershipId, residence: residenceId, status: 'active' }).session(session);
   if (!next) throw notFound('Member');
@@ -21,9 +18,7 @@ export async function setOwner(residenceId: Types.ObjectId | string, membershipI
   await Residence.updateOne({ _id: residenceId }, { $set: { owner: next.user } }, { session });
 }
 
-// someone who owns a residence is leaving it for good (e.g. becoming the platform account).
-// the longest-serving admin takes over, otherwise the longest-serving resident.
-// a residence with nobody else in it can't be left ownerless, so that's refused
+// owner is leaving: oldest admin takes over, else oldest resident. nobody left = refused
 export async function handOverOwnership(userId: Types.ObjectId | string, session: ClientSession) {
   const owned = await Membership.find({ user: userId, role: 'owner', status: 'active' }).session(session);
   for (const m of owned) {
@@ -40,9 +35,7 @@ export async function handOverOwnership(userId: Types.ObjectId | string, session
   return owned.length;
 }
 
-// db:migrate: fill residences.owner for older data. residences with an owner membership
-// copy it, ones without get the next member promoted. a residence nobody belongs to
-// is only reported, deleting it is left to a person
+// for old data without residences.owner. empty residences are only reported, not deleted
 export async function backfillOwners() {
   const result = { filled: 0, promoted: 0, ownerless: [] as string[] };
   const residences = await Residence.find().select('name owner').lean();

@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { inject } from 'vitest';
 
-// every value from .env is overridden here, so the tests never touch Atlas or Cloudinary.
-// empty strings count as "not set" in config/env.ts (and dotenv won't replace them).
+// override all of .env so tests never touch Atlas, Cloudinary or email
 const base = inject('mongoUri');
 const dbName = `ecotrack_test_${randomUUID().slice(0, 8)}`;
 const uri = base.includes('?') ? base.replace('/?', `/${dbName}?`) : `${base.replace(/\/$/, '')}/${dbName}`;
@@ -18,6 +17,11 @@ Object.assign(process.env, {
   CLOUDINARY_CLOUD_NAME: '',
   CLOUDINARY_API_KEY: '',
   CLOUDINARY_API_SECRET: '',
+  // no SMTP, so codes land in the outbox instead of a real inbox
+  SMTP_HOST: '',
+  SMTP_USER: '',
+  SMTP_PASS: '',
+  MAIL_FROM: '',
   RATE_LIMIT_MAX: '100000',
   AUTH_RATE_LIMIT_MAX: '100000',
   SEED_ADMIN_NAME: 'Platform Tester',

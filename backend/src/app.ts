@@ -29,7 +29,7 @@ export function createApp() {
   );
   app.use(compression());
   app.use(express.json({ limit: '100kb' }));
-  // health pings every few minutes would bury the real requests in the log
+  // keep the health pings out of the log
   const skip = (req: express.Request) => req.path === '/api/health';
   if (env.NODE_ENV !== 'test') app.use(morgan(isProduction ? 'combined' : 'dev', { skip }));
 
@@ -37,7 +37,7 @@ export function createApp() {
     res.json({ name: 'EcoTrack API', docs: '/api/health' });
   });
 
-  // outside the rate limit, so a pinger every few minutes never eats into anyone's quota
+  // no rate limit on health, the uptime pinger hits it all day
   app.get('/api/health', health);
   app.use('/api', apiLimiter, routes);
 

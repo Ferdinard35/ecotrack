@@ -80,7 +80,8 @@ src/
 
 1. New **Web Service** → connect this repository.
 2. Root directory `backend` · Build command: `npm ci --include=dev && npm run build` · Start command: `npm start` · Health check path `/api/health`
-3. Add the environment variables above (set `NODE_ENV=production`, `MONGOMS_DISABLE_POSTINSTALL=1`, and put your Vercel URL in `CLIENT_URLS`). Full walkthrough: [../README.md](../README.md#deploy).
+3. Add the environment variables above (set `NODE_ENV=production`, `MONGOMS_DISABLE_POSTINSTALL=1`, and put your Vercel URL in `CLIENT_URLS`).
 4. Run `npm run db:migrate` and `npm run seed` once locally against the Atlas database (same `MONGODB_URI`).
+5. So only tested code goes live: in Render's *Settings*, set **Auto-Deploy** to *Off* and copy the **Deploy Hook** URL. In GitHub, add it under *Settings → Secrets and variables → Actions* as `RENDER_DEPLOY_HOOK`. The CI workflow calls it once the tests on `main` pass.
 
 Free Render services sleep when idle; open `/api/health` a minute before a demo.

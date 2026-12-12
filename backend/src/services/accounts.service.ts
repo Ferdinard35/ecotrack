@@ -1,4 +1,4 @@
-// the platform account's view of every account: list, suspend, restore, delete
+// accounts page: list, suspend, restore, delete
 import { trusted, type Types } from 'mongoose';
 import { deleteImage } from '../config/cloudinary';
 import { withTransaction } from '../config/db';
@@ -10,7 +10,7 @@ import { handOverOwnership } from './ownership';
 export type AccountFilter = 'all' | 'active' | 'suspended' | 'unconfirmed';
 
 export async function listAccounts(query: { q?: string; filter: AccountFilter; page: number; limit: number }) {
-  // the platform account manages the list, it isn't in it
+  // not the platform account itself
   const filter: Record<string, unknown> = { systemRole: 'user' };
   if (query.q) {
     const rx = { $regex: escapeRegex(query.q), $options: 'i' };
@@ -76,8 +76,7 @@ export async function setSuspended(id: string, suspended: boolean) {
   return { _id: user._id.toString(), suspended, suspendedAt: user.suspendedAt };
 }
 
-// removes the account and everything only it owned. a residence it owns goes to the
-// next member first; if it's the only member there the residence has to be deleted first
+// deletes the person and their stuff. their residence goes to the next member first
 export async function deleteAccount(id: string, confirmEmail: string) {
   const user = await findManageable(id);
   if (confirmEmail.trim().toLowerCase() !== user.email) {
@@ -91,13 +90,13 @@ export async function deleteAccount(id: string, confirmEmail: string) {
     await withTransaction(async (session) => {
       await handOverOwnership(user._id, session);
 
-      // their reports, with everything hanging off them
+      // their reports + votes/comments/history on them
       await Vote.deleteMany({ report: trusted({ $in: reportIds }) }, { session });
       await Comment.deleteMany({ report: trusted({ $in: reportIds }) }, { session });
       await StatusHistory.deleteMany({ report: trusted({ $in: reportIds }) }, { session });
       await Report.deleteMany({ _id: trusted({ $in: reportIds }) }, { session });
 
-      // their upvotes and comments on other people's reports, keeping the counts right
+      // their votes and comments elsewhere, counts fixed up
       const votes = await Vote.find({ user: user._id }).select('report').session(session).lean();
       for (const v of votes) await Report.updateOne({ _id: v.report }, { $inc: { upvoteCount: -1 } }, { session });
       await Vote.deleteMany({ user: user._id }, { session });
@@ -117,7 +116,7 @@ export async function deleteAccount(id: string, confirmEmail: string) {
     throw err;
   }
 
-  // photos go once the records are gone; a failed delete only leaves an orphaned image
+  // photos last, a failed delete just leaves an image behind
   for (const r of ownReports) await deleteImage(r.photo?.publicId);
   return { reportsRemoved: ownReports.length };
 }

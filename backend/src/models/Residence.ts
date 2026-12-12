@@ -54,8 +54,7 @@ const residenceSchema = new Schema(
     inviteCode: { type: String, required: true, unique: true, match: /^[A-Z0-9]+$/ },
     verified: { type: Boolean, default: false },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true, immutable: true },
-    // a residence can't exist without an owner. this always matches the active
-    // owner membership, both change together in one transaction
+    // required, kept in sync with the owner membership
     owner: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   },
   { collection: 'residences', ...BASE_OPTIONS },

@@ -41,7 +41,7 @@ const envSchema = z.object({
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
 
-  // email for sign-up codes. any SMTP provider works (Gmail app password, Brevo, Mailtrap...)
+  // sends the sign-up codes
   SMTP_HOST: optional,
   SMTP_PORT: z.coerce.number().int().positive().default(587),
   SMTP_USER: optional,

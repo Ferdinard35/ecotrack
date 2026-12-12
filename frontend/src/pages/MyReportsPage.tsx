@@ -74,7 +74,7 @@ export default function MyReportsPage() {
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             {isSuperuser ? (
-              // no display name here: for the platform account it would only spell out a role
+              // platform account: email only, no name
               <>
                 <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-leaf-300 to-leaf-400 text-forest-900">
                   <Icon name="user" size={22} />

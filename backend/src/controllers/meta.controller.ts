@@ -34,8 +34,7 @@ export function getMeta(_req: Request, res: Response) {
   });
 }
 
-// polled by Render, uptime pingers and the web app while the server wakes up.
-// cheap on purpose: no database query, just the connection state
+// pinged a lot, so no db query here
 export function health(_req: Request, res: Response) {
   const db = dbState();
   res.set('Cache-Control', 'no-store');

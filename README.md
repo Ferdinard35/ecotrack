@@ -1,142 +1,45 @@
 # EcoTrack
 
-EcoTrack lets the people of a residence (a hall, hostel, estate or neighbourhood) report environmental problems such as overflowing bins, blocked drains and illegal dumping. Neighbours upvote what matters most, and the residence's admins move each report from Pending to Resolved. Every residence is its own space: you only see reports from the residence you belong to.
+EcoTrack is a place for the people who live together (in a hall, hostel, estate or neighbourhood) to report the environmental problems around them and see them get fixed.
 
-DCIT323 final project.
+An overflowing bin, a blocked drain, a pile of illegally dumped rubbish: someone takes a photo, files a report, and everyone in the residence can see it. Neighbours upvote the reports that matter most, so the people in charge know what to deal with first. Each report then moves through a clear set of stages until it's resolved, and everyone can follow along.
 
-| Folder | What it is | Stack |
-|---|---|---|
-| [frontend/](frontend/) | The web app | React 19, Vite, TypeScript, Tailwind CSS, React Router |
-| [backend/](backend/) | The REST API | Express 5, TypeScript, MongoDB Atlas (Mongoose), JWT, Cloudinary, Nodemailer, Zod |
+## How it works
 
-More detail: [backend/API.md](backend/API.md) (every endpoint) · [backend/DATABASE.md](backend/DATABASE.md) (database design and constraints) · [backend/README.md](backend/README.md) · [frontend/README.md](frontend/README.md)
+**Residences.** Everything happens inside a residence. Anyone can create one and becomes its owner. Other people join with the residence's invite link, or ask to join and wait for an admin to let them in. You only ever see the reports from the residence you belong to.
+
+**Reports.** A report has a title, a description, a category (waste, drainage and so on), where in the residence it is, and a photo taken with the phone camera or uploaded. The person who filed it can edit it until it's resolved.
+
+**Upvotes and comments.** Residents upvote reports to push them up the list and comment to add detail ("it's worse since the rain"). The list can be sorted by newest, oldest or most upvoted.
+
+**Status.** A new report starts as **Pending**. An admin confirms it (**Verified**), marks the work as started (**In progress**) and finally **Resolved**, or turns it down as **Rejected** if it's invalid or a duplicate. Reports can go back a step too: a resolved problem that returns is reopened, and a rejected report can be reconsidered. Each change is recorded with who made it and when, so a report carries its full history.
+
+**Accounts.** You sign up with your email and confirm it with a 6-digit code sent to your inbox before you can log in.
 
 ## Who can do what
 
-| Who | Can |
-|---|---|
-| Resident | Report issues with a photo (camera or upload), upvote, comment, edit their own reports until resolved |
-| Residence admin | + move reports through the status workflow, approve join requests, remove residents, share the invite link |
-| Residence owner | + edit the residence, make members admins, transfer ownership. Every residence always has exactly one owner |
-| Platform account | Belongs to no residence. Verifies and deletes residences, manages their members, manages all accounts (suspend, restore, delete) and the report categories |
+| Role | What they can do |
+| --- | --- |
+| Resident | File reports, upvote, comment, edit their own reports |
+| Admin | Everything a resident can, plus move reports through the stages, approve people who ask to join, remove residents and share the invite link |
+| Owner | Everything an admin can, plus edit the residence, promote residents to admin and hand ownership to someone else. A residence always has exactly one owner; if the owner's account is removed, ownership passes to the longest-serving admin, or to a resident if there are no admins |
 
-New accounts confirm their email with a 6-digit code before they can log in.
+Above the residences sits a platform account that belongs to none of them. It verifies new residences, looks after the list of report categories, and can suspend, restore or delete user accounts.
 
-## Run it locally
+## What it's built with
 
-You need Node.js 20+, a MongoDB Atlas cluster, and optionally Cloudinary (photos) and an SMTP account (sign-up emails).
+| Part | Stack |
+| --- | --- |
+| [frontend/](frontend/) | React 19, Vite, TypeScript, Tailwind CSS, React Router |
+| [backend/](backend/) | Express 5, TypeScript, MongoDB Atlas with Mongoose, JWT, Zod |
+| Services | Cloudinary for photos, Gmail (SMTP via Nodemailer) for the sign-up codes |
 
-```bash
-# API, http://localhost:5000
-cd backend
-npm install
-cp .env.example .env      # fill in the values, see backend/README.md
-npm run db:migrate        # collections, validators, indexes
-npm run seed              # report categories + the platform account from .env
-npm run dev
+The web app works on phones as well as desktops, and the camera works straight from the browser.
 
-# web app, http://localhost:5173 (second terminal)
-cd frontend
-npm install
-cp .env.example .env      # VITE_API_URL=http://localhost:5000/api
-npm run dev
-```
+The database holds its own rules, not just the code: every collection has a schema validator, and unique indexes guarantee things like one owner per residence and one active membership per person. Passwords are hashed, sign-up codes are stored as hashes and expire after 15 minutes, and every request re-checks the account so a suspended user is locked out straight away.
 
-Without SMTP settings, the sign-up code is printed in the backend terminal instead of being emailed.
+## More detail
 
-## Tests
-
-```bash
-cd backend && npm test     # API tests on a throwaway in-memory MongoDB
-cd frontend && npm test    # page and component tests in jsdom
-```
-
-Neither suite touches Atlas, Cloudinary or email.
-
-## Deploy
-
-The API goes on **Render**, the web app on **Vercel**, the data stays on **MongoDB Atlas**. Both services deploy from a GitHub repository.
-
-### 1. Before you start
-
-- **Atlas**: under *Network Access* allow `0.0.0.0/0` (Render's IP addresses change).
-- **Database**: from your machine, with `backend/.env` pointing at the Atlas cluster, run once:
-  ```bash
-  cd backend
-  npm run db:migrate
-  npm run seed
-  ```
-  Both are safe to run again after every update.
-- **Email**: create an SMTP login. With Gmail: turn on 2-Step Verification, then *Google Account → Security → App passwords*.
-- **GitHub**: push the project. `.env` files are ignored by git; never commit them.
-
-### 2. Backend on Render
-
-1. *New → Web Service*, connect the repository.
-2. **Root directory** `backend` · **Runtime** Node.
-3. **Build command** `npm ci --include=dev && npm run build`
-   (TypeScript is a dev dependency, so it has to be installed for the build.)
-4. **Start command** `npm start`
-5. **Health check path** `/api/health`
-6. **Environment variables** (copy the values from your `backend/.env`):
-
-   | Variable | Value |
-   |---|---|
-   | `NODE_ENV` | `production` |
-   | `MONGODB_URI` | Atlas connection string |
-   | `JWT_SECRET` | a long random string (48+ characters) |
-   | `JWT_EXPIRES_IN` | `30d` |
-   | `CLIENT_URLS` | your Vercel URL, e.g. `https://ecotrack.vercel.app` (fill in after step 3; comma-separate several) |
-   | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | from Cloudinary |
-   | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | your SMTP login, e.g. `smtp.gmail.com`, `587` |
-   | `SEED_ADMIN_NAME`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | the platform account, same as local |
-   | `MONGOMS_DISABLE_POSTINSTALL` | `1` (stops the test database binary downloading during the build) |
-
-   Leave `PORT` unset, Render provides it. Leave `DNS_SERVERS` unset unless the logs show `querySrv ECONNREFUSED`.
-7. Deploy, then open `https://<your-service>.onrender.com/api/health`. You should see `{"status":"ok","db":"connected"}`.
-
-### 3. Frontend on Vercel
-
-1. *Add New → Project*, import the repository.
-2. **Root directory** `frontend` · **Framework preset** Vite (build `npm run build`, output `dist`).
-3. **Environment variable** `VITE_API_URL` = `https://<your-service>.onrender.com/api`
-4. Deploy. `vercel.json` already sends every path to the app, so refreshing `/reports/123` works.
-
-### 4. Connect the two
-
-1. Put the Vercel URL in Render's `CLIENT_URLS` (no trailing slash) and save. Render redeploys.
-2. Open the Vercel URL: the intro screen should play.
-
-### 5. Check it end to end
-
-1. Sign up with a real email and confirm the code arrives (check spam too).
-2. Create a residence, take a photo with your phone and file a report (the camera needs HTTPS, which Vercel provides).
-3. Join from a second account with the invite link, upvote and comment.
-4. Log in as the platform account: the residence appears under *Residences*, the new people under *Accounts*.
-
-### Keeping the server awake
-
-Render's free plan puts the API to sleep after 15 minutes with no visitors, and the first request then waits up to a minute. Two things handle this:
-
-- **The app explains the wait.** Before loading, it checks `/api/health`. If the server is asleep, people see *Waking up EcoTrack* with a timer, and the app opens by itself once the server answers. No error messages, no refreshing.
-- **A pinger stops it sleeping.** Use one, or both:
-  - **UptimeRobot** (free, most reliable): add an HTTP(s) monitor for `https://<your-service>.onrender.com/api/health`, every 5 minutes. It also emails you if the API goes down.
-  - **GitHub Actions**: [.github/workflows/keep-awake.yml](.github/workflows/keep-awake.yml) pings every 10 minutes. In the repository go to *Settings → Secrets and variables → Actions → Variables* and add `HEALTH_URL` with the same address. GitHub can delay scheduled runs and pauses them after 60 days without commits, so treat it as a backup.
-
-One always-awake service fits inside Render's 750 free hours a month. `/api/health` doesn't query the database, isn't rate limited and isn't written to the request log, so pinging it costs nothing.
-
-### If something goes wrong
-
-| Symptom | Likely cause |
-|---|---|
-| Web app shows *Can’t reach EcoTrack* after two minutes | `VITE_API_URL` is wrong, or the Render service failed to start (check its logs) |
-| Browser console shows a CORS error | The Vercel URL isn't in `CLIENT_URLS` exactly (https, no trailing slash) |
-| Sign-up says the email couldn't be sent | SMTP variables missing or wrong. If the logs show a timeout on port 587, the host may block that port; use a provider that offers port 2525 (e.g. Brevo or Mailtrap) |
-| Render build fails with `tsc: not found` | The build command is missing `--include=dev` |
-| `MongoServerSelectionError` in the logs | Atlas *Network Access* doesn't allow `0.0.0.0/0`, or `MONGODB_URI` is wrong |
-| Photos don't upload | Cloudinary variables missing; the rest of the app keeps working |
-| Platform account can't log in | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` on Render differ from what you expect; they are applied every time the server starts |
-
-### Updating later
-
-Push to GitHub and both services redeploy on their own. If the update changes the database (new collections, validators or indexes), run `npm run db:migrate` once from `backend/`.
+- [backend/API.md](backend/API.md): every endpoint
+- [backend/DATABASE.md](backend/DATABASE.md): collections, relationships and constraints
+- [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md): running each part locally and the tests

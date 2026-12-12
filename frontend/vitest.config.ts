@@ -3,17 +3,17 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [react()],
-  // keep away from node_modules/.vite, the dev server rewrites it while it runs
+  // separate from the dev server's cache
   cacheDir: 'node_modules/.vite-test',
   test: {
     environment: 'jsdom',
     include: ['test/**/*.test.{ts,tsx}'],
     setupFiles: ['test/setup.ts'],
-    // typing a whole form in jsdom can pass 5 s on a busy machine
+    // typing a whole form is slow in jsdom
     testTimeout: 20_000,
-    // config/env.ts refuses to load without an API URL. nothing is ever called on it
+    // env.ts needs one, it's never called
     env: { VITE_API_URL: 'http://api.test/api' },
-    // same cache problem as the backend ("failed to find the runner")
+    // same windows issue as the backend
     fsModuleCache: false,
     pool: 'threads',
   },

@@ -17,7 +17,7 @@ export interface TestUser {
   auth: { Authorization: string };
 }
 
-// the code from the last email sent to this address (no SMTP in tests, so it's in the outbox)
+// last code emailed to this address
 export function lastCodeFor(email: string) {
   const mail = [...outbox].reverse().find((m) => m.to === email);
   const code = mail?.subject.match(/\d{6}/)?.[0];
@@ -25,7 +25,7 @@ export function lastCodeFor(email: string) {
   return code;
 }
 
-// register + confirm the emailed code, like a real person would
+// sign up and confirm the code
 export async function registerAs(name: string, email: string): Promise<TestUser> {
   const reg = await api().post('/api/auth/register').send({ name, email, password: PASSWORD });
   if (reg.status !== 201) throw new Error(`register failed: ${reg.status} ${JSON.stringify(reg.body)}`);
@@ -54,7 +54,7 @@ export async function platformAccount(): Promise<TestUser> {
 }
 
 let place = 0;
-// spread test residences far apart so they never trip the 200 m duplicate check
+// far apart so the 200 m duplicate check never kicks in
 export function freshSpot() {
   place++;
   return { lng: -0.5 + place * 0.05, lat: 5.0 + place * 0.05 };

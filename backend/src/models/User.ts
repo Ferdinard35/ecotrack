@@ -15,7 +15,7 @@ const userSchema = new Schema(
     systemRole: { type: String, enum: SYSTEM_ROLES, default: 'user', required: true },
     // false until the code sent to the email is entered
     emailVerified: { type: Boolean, default: false, required: true },
-    // set by the platform account. a suspended person can't log in and their tokens stop working
+    // suspended = can't log in, open sessions die
     suspendedAt: { type: Date, default: null },
     // bumped on password change, old tokens stop working
     tokenVersion: { type: Number, default: 0, min: 0, select: false },

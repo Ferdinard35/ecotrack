@@ -3,7 +3,7 @@ import { afterAll, beforeAll } from 'vitest';
 import { connectDB, disconnectDB } from '../src/config/db';
 import { applyValidators, syncIndexes } from '../src/db/schema';
 
-// each test file gets its own empty database with the real validators and indexes
+// fresh database per test file
 beforeAll(async () => {
   const log = console.log;
   console.log = () => {};
