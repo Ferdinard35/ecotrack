@@ -17,7 +17,8 @@ Object.assign(process.env, {
   CLOUDINARY_CLOUD_NAME: '',
   CLOUDINARY_API_KEY: '',
   CLOUDINARY_API_SECRET: '',
-  // no SMTP, so codes land in the outbox instead of a real inbox
+  // no mail service, so codes land in the outbox instead of a real inbox
+  BREVO_API_KEY: '',
   SMTP_HOST: '',
   SMTP_USER: '',
   SMTP_PASS: '',

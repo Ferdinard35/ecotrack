@@ -41,7 +41,8 @@ const envSchema = z.object({
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
 
-  // sends the sign-up codes
+  // sends the sign-up codes. Brevo goes over HTTPS, which hosts that block SMTP still allow
+  BREVO_API_KEY: optional,
   SMTP_HOST: optional,
   SMTP_PORT: z.coerce.number().int().positive().default(587),
   SMTP_USER: optional,
@@ -68,7 +69,8 @@ export const env = parsed.data;
 
 export const isProduction = env.NODE_ENV === 'production';
 
-export const mailEnabled = Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS);
+export const smtpEnabled = Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS);
+export const mailEnabled = Boolean(env.BREVO_API_KEY) || smtpEnabled;
 
 export const uploadsEnabled = Boolean(
   env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET,

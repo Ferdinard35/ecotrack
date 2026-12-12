@@ -32,7 +32,7 @@ Above the residences sits a platform account that belongs to none of them. It ve
 | --- | --- |
 | [frontend/](frontend/) | React 19, Vite, TypeScript, Tailwind CSS, React Router |
 | [backend/](backend/) | Express 5, TypeScript, MongoDB Atlas with Mongoose, JWT, Zod |
-| Services | Cloudinary for photos, Gmail (SMTP via Nodemailer) for the sign-up codes |
+| Services | Cloudinary for photos, Brevo's email API for the sign-up codes |
 
 The web app works on phones as well as desktops, and the camera works straight from the browser.
 

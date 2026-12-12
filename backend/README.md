@@ -42,7 +42,8 @@ Check it is up: open http://localhost:5000/api/health — you should see `{"stat
 | `DB_MAX_POOL_SIZE` | no | MongoDB connection pool size (default `10`) |
 | `RATE_LIMIT_MAX` | no | Requests per IP per 15 min (default `300`) |
 | `AUTH_RATE_LIMIT_MAX` | no | Failed log-in/sign-up attempts per IP per 15 min (default `20`) |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` | for sign-up | Sends the 6-digit sign-up code. Any SMTP works, e.g. Gmail (`smtp.gmail.com`, `587`, the address, an app password). Left empty in development the code is printed in the server terminal; in production sign-up fails until it's set |
+| `BREVO_API_KEY` | for sign-up on Render | Sends the 6-digit sign-up code through Brevo's API. Use this on Render: its free plan blocks SMTP. The sender is `MAIL_FROM`, which must be confirmed in Brevo |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` | for sign-up | Or send the code over SMTP, e.g. Gmail (`smtp.gmail.com`, `587`, the address, an app password). With neither set, development prints the code in the server terminal; in production sign-up fails |
 | `SEED_ADMIN_NAME` / `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | for seed | The superuser account. It is promoted (or created) on every server start; the password is never logged |
 
 The server refuses to start and lists what is missing if a required variable is not set. Never commit `.env`.
