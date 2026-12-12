@@ -6,7 +6,10 @@ if (!apiUrl) {
   )
 }
 
+// every API route lives under /api, so add it if the URL was given without it
+const base = apiUrl.replace(/\/+$/, '')
+
 export const env = {
-  apiUrl: apiUrl.replace(/\/$/, ''),
+  apiUrl: base.endsWith('/api') ? base : `${base}/api`,
   appName: import.meta.env.VITE_APP_NAME?.trim() || 'EcoTrack',
 } as const
